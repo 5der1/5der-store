@@ -412,6 +412,16 @@ footer{margin-top:auto}
 .polmodal .pol-body p{margin:0 0 12px}
 .polmodal .pol-body p:last-child{margin-bottom:0}
 .polmodal .gold-btn{width:100%;margin-top:16px}
+.hero.multi{overflow:hidden}
+.hero-slides{position:absolute;inset:0;z-index:0}
+.hslide{position:absolute;inset:0;background:#090909 center/cover no-repeat;opacity:0;transition:opacity .8s ease}
+.hslide.on{opacity:1}
+.hero.multi .hero-content{z-index:2;transition:opacity .18s ease}
+.hero.multi .hero-content.swap{opacity:0}
+.hero.multi .hero-dots i{background:transparent;cursor:pointer;transition:background .2s,transform .2s}
+.hero.multi .hero-dots i:first-child{background:transparent}
+.hero.multi .hero-dots i.on{background:#f2c77f;border-color:#f2c77f;transform:scale(1.2)}
+.hero.multi .hero-dots i.on:first-child{background:#f2c77f}
 </style></head>
 <body>
 <div class="announcement"><svg class="tag" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 12.6 12.6 21.4a2 2 0 0 1-2.8 0L2 13.6V3h10.6l8.8 8.8a1 1 0 0 1 0 .8zM7 6.5A1.5 1.5 0 1 0 7 9.5 1.5 1.5 0 0 0 7 6.5z"/></svg><span>خصم حتى 50% على جميع الساعات لفترة محدودة</span><button class="ann-close" aria-label="إغلاق" onclick="this.parentNode.style.display='none'">×</button></div>
@@ -533,6 +543,105 @@ async function loadSiteSettings(){try{if(!window.supabase)return;db=db||window.s
  var r=await db.from('site_settings').select('setting_key,setting_value');if(r.error)throw r.error;
  (r.data||[]).forEach(function(row){if(row&&row.setting_key)SITE[row.setting_key]=row.setting_value||{}});
  applySiteSettings();applyPolicies()}catch(e){console.warn('Settings sync pending:',e.message)}}
+
+/* ===== v49: سلايدر الهيرو من hero_slides ===== */
+var HERO={slides:[],idx:0,timer:null,autoplay:true,speed:6000,tx:null,dTitle:'',dSub:'',dBtn:''};
+function heroCfg(){
+ var c=(SITE&&SITE.hero)||{};
+ var on=(c.autoplay===false||String(c.autoplay)==='false')?false:true;
+ var sp=parseInt(c.speed,10); if(!(sp>=2500&&sp<=20000))sp=6000;
+ return {autoplay:on,speed:sp};
+}
+async function loadHeroSlides(){
+ try{
+  if(!window.supabase)return;
+  db=db||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  var r=await db.from('hero_slides').select('id,position,image_url,title,subtitle,cta_label,cta_href,is_active').eq('is_active',true).order('position',{ascending:true});
+  if(r.error)throw r.error;
+  var rows=(r.data||[]).filter(function(x){return x&&String(x.image_url||'').trim()});
+  if(!rows.length)return;
+  HERO.slides=rows;buildHero();
+ }catch(e){console.warn('Hero slides pending:',e.message)}
+}
+function buildHero(){
+ var el=document.getElementById('hero'); if(!el||!HERO.slides.length)return;
+ var c=heroCfg(); HERO.autoplay=c.autoplay; HERO.speed=c.speed;
+ var hh=(SITE.homepage||{});
+ var t0=el.querySelector('.hero-content h1'),p0=el.querySelector('.hero-content p'),b0=el.querySelector('.hero-content .gold-btn');
+ HERO.dTitle=String(hh.hero_title||'').trim()||(t0?t0.textContent.trim():'');
+ HERO.dSub=String(hh.hero_subtitle||'').trim()||(p0?p0.textContent.trim():'');
+ HERO.dBtn=b0?b0.textContent.trim():'تسوق الآن';
+ el.classList.add('multi');
+ el.removeAttribute('onclick');el.removeAttribute('onkeydown');el.style.cursor='default';
+ el.setAttribute('aria-label','السلايدر');
+ var dots=el.querySelector('.hero-dots');
+ if(dots){
+  dots.innerHTML=HERO.slides.map(function(_,i){return '<i data-i="'+i+'"></i>'}).join('');
+  dots.onclick=function(ev){var t=ev.target;if(t&&t.tagName==='I'){var k=parseInt(t.getAttribute('data-i'),10);if(!isNaN(k)){heroShow(k);heroRestart()}}};
+ }
+ var track=document.createElement('div');track.className='hero-slides';
+ track.innerHTML=HERO.slides.map(function(s,i){
+  return '<div class="hslide'+(i===0?' on':'')+'" style="background-image:url(&quot;'+esc(String(s.image_url||'').trim())+'&quot;)"></div>';
+ }).join('');
+ el.insertBefore(track,el.firstChild);
+ if(b0){b0.onclick=function(ev){ev.stopPropagation();heroCta()}}
+ el.addEventListener('touchstart',function(ev){HERO.tx=(ev.touches&&ev.touches[0])?ev.touches[0].clientX:null;heroPause()},{passive:true});
+ el.addEventListener('touchend',function(ev){
+  if(HERO.tx==null)return;
+  var x=(ev.changedTouches&&ev.changedTouches[0])?ev.changedTouches[0].clientX:HERO.tx;
+  var d=x-HERO.tx;HERO.tx=null;
+  if(Math.abs(d)>40){heroShow(HERO.idx+(d<0?1:-1));heroRestart()}else{heroStart()}
+ },{passive:true});
+ el.addEventListener('mouseenter',heroPause);
+ el.addEventListener('mouseleave',heroStart);
+ el.addEventListener('keydown',function(ev){
+  if(ev.key==='ArrowLeft'){heroShow(HERO.idx+1);heroRestart()}
+  if(ev.key==='ArrowRight'){heroShow(HERO.idx-1);heroRestart()}
+ });
+ document.addEventListener('visibilitychange',function(){document.hidden?heroPause():heroStart()});
+ heroShow(0);heroStart();
+}
+function heroCta(){
+ var s=HERO.slides[HERO.idx]||{};
+ var href=String(s.cta_href||'').trim();
+ if(!href){scrollProducts();return}
+ if(href.charAt(0)==='#'){
+  var t=document.querySelector(href);
+  if(t){t.scrollIntoView({behavior:'smooth'});return}
+  scrollProducts();return;
+ }
+ window.open(href,'_blank','noopener');
+}
+function heroShow(i){
+ var el=document.getElementById('hero');if(!el)return;
+ var n=HERO.slides.length;if(!n)return;
+ HERO.idx=((i%n)+n)%n;
+ var s=HERO.slides[HERO.idx]||{};
+ var layers=el.querySelectorAll('.hero-slides .hslide'),k;
+ for(k=0;k<layers.length;k++)layers[k].classList.toggle('on',k===HERO.idx);
+ var dots=el.querySelectorAll('.hero-dots i');
+ for(k=0;k<dots.length;k++)dots[k].classList.toggle('on',k===HERO.idx);
+ var box=el.querySelector('.hero-content');
+ var t=el.querySelector('.hero-content h1'),p=el.querySelector('.hero-content p'),b=el.querySelector('.hero-content .gold-btn');
+ if(box)box.classList.add('swap');
+ setTimeout(function(){
+  if(t)t.textContent=String(s.title||'').trim()||HERO.dTitle;
+  if(p)p.textContent=String(s.subtitle||'').trim()||HERO.dSub;
+  if(b){var lab=String(s.cta_label||'').trim()||HERO.dBtn;b.textContent=lab}
+  if(box)box.classList.remove('swap');
+ },180);
+}
+function heroStop(){if(HERO.timer){clearInterval(HERO.timer);HERO.timer=null}}
+function heroPause(){heroStop()}
+function heroStart(){
+ var el=document.getElementById('hero');
+ if(!el||!el.classList.contains('multi'))return;
+ if(!HERO.autoplay||HERO.slides.length<2)return;
+ try{if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}
+ heroStop();
+ HERO.timer=setInterval(function(){heroShow(HERO.idx+1)},HERO.speed);
+}
+function heroRestart(){heroStop();heroStart()}
 function applySiteSettings(){
  var b=SITE.branding||{},h=SITE.homepage||{},sf=SITE.storefront||{},im=SITE.images||{};
  var brand=siteBrand(),tag=siteTagline(),logo=String(im.logo||'').trim();
@@ -546,11 +655,12 @@ function applySiteSettings(){
  if(ann){var sp=ann.querySelector('span'),txt=String(h.announcement||'').trim();
   if(txt){if(sp)sp.textContent=txt;ann.style.display=''}else{ann.style.display='none'}}
  var heroEl=document.getElementById('hero');
- if(heroEl){var t=heroEl.querySelector('h1'),p=heroEl.querySelector('p');
+ var heroStatic=!(window.HERO&&HERO.slides&&HERO.slides.length);
+ if(heroEl&&heroStatic){var t=heroEl.querySelector('h1'),p=heroEl.querySelector('p');
   if(t&&String(h.hero_title||'').trim())t.textContent=String(h.hero_title).trim();
   if(p&&String(h.hero_subtitle||'').trim())p.textContent=String(h.hero_subtitle).trim();}
  var heroImg=String(im.hero||'').trim();
- if(heroImg&&heroEl)heroEl.style.backgroundImage='url("'+heroImg+'")';
+ if(heroImg&&heroEl&&heroStatic)heroEl.style.backgroundImage='url("'+heroImg+'")';
  var lab=curLabel(),mn=document.getElementById('cfMin'),mx=document.getElementById('cfMax');
  if(mn)mn.placeholder='من '+lab;
  if(mx)mx.placeholder='إلى '+lab;
@@ -1184,12 +1294,12 @@ var hint=netErr?'مفيش اتصال بسيرفر الطلبات دلوقتي �
 if(msg)msg.innerHTML='<div class="notice" style="margin-top:12px">'+hint+'<br><a class="gold-btn" style="display:block;margin-top:8px;text-align:center" target="_blank" rel="noopener" href="https://wa.me/'+STORE_WA+'?text='+encodeURIComponent(lines.join('\n'))+'">إرسال الطلب واتساب</a><div style="margin-top:8px;font-size:11px;color:#8a8a8a">كود الخطأ: '+esc(netErr||err||'')+'</div></div>'}
 }
 (function(){try{var p=location.protocol;if(p!=='https:'&&p!=='http:'){var el=document.getElementById('orderMsg');if(el)el.innerHTML='<div class="notice" style="margin-top:10px;font-size:12px">إنت بتشوف نسخة محلية من الملف: تسجيل الطلب في النظام بيشتغل بعد رفع المتجر على دومين المتجر، ولو مش مرفوع استخدم زرار الواتساب اللي هيظهرلك.</div>'}}catch(e){}})();
-initVisuals();updateCart();initAuth();loadShipRates();loadSiteSettings();loadSiteCategories();loadProducts().then(function(){backfillCartImages();updateCart();renderProducts();renderFavs()});
+initVisuals();updateCart();initAuth();loadShipRates();loadSiteSettings();loadHeroSlides();loadSiteCategories();loadProducts().then(function(){backfillCartImages();updateCart();renderProducts();renderFavs()});
 </script><script>function toggleTheme(){var d=document.documentElement,n=d.getAttribute('data-theme')==='dark'?'light':'dark';d.setAttribute('data-theme',n);try{localStorage.setItem('5der-theme',n)}catch(e){}}
 try{var _t=localStorage.getItem('5der-theme');if(_t)document.documentElement.setAttribute('data-theme',_t)}catch(e){}</script>
 <script>(function(){
 function showLibBanner(){var b=document.getElementById('libBanner');if(b)b.hidden=false}
-function bootAgain(){try{initAuth();loadShipRates();loadSiteSettings();loadSiteCategories();loadProducts().then(function(){backfillCartImages();updateCart();renderProducts();renderFavs()})}catch(e){}}
+function bootAgain(){try{initAuth();loadShipRates();loadSiteSettings();loadHeroSlides();loadSiteCategories();loadProducts().then(function(){backfillCartImages();updateCart();renderProducts();renderFavs()})}catch(e){}}
 function fallback(){if(window.supabase)return;var sc=document.createElement('script');sc.src='https://unpkg.com/@supabase/supabase-js@2';sc.onload=function(){if(window.supabase){bootAgain()}else{showLibBanner()}};sc.onerror=function(){showLibBanner()};document.head.appendChild(sc)}
 function check(){if(window.supabase)return;fallback();setTimeout(function(){if(!window.supabase)showLibBanner()},8000)}
 if(document.readyState==='complete')check();else window.addEventListener('load',check);
