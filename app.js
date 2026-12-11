@@ -31,11 +31,9 @@ async function loadHeroSlides(){
  try{
   if(!window.supabase)return;
   db=db||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  var HC='id,position,image_url,video_url,title,subtitle,cta_label,cta_href,is_active';
-  var r=await db.from('hero_slides').select(HC).eq('is_active',true).order('position',{ascending:true});
-  if(r.error){var r2=await db.from('hero_slides').select(HC.replace(',video_url','')).eq('is_active',true).order('position',{ascending:true});if(!r2.error)r=r2}
+  var r=await db.from('hero_slides').select('id,position,image_url,title,subtitle,cta_label,cta_href,is_active').eq('is_active',true).order('position',{ascending:true});
   if(r.error)throw r.error;
-  var rows=(r.data||[]).filter(function(x){return x&&(String(x.image_url||'').trim()||String(x.video_url||'').trim())});
+  var rows=(r.data||[]).filter(function(x){return x&&String(x.image_url||'').trim()});
   if(!rows.length)return;
   HERO.slides=rows;buildHero();
  }catch(e){console.warn('Hero slides pending:',e.message)}
@@ -49,7 +47,7 @@ function buildHero(){
  HERO.dSub=String(hh.hero_subtitle||'').trim()||(p0?p0.textContent.trim():'');
  HERO.dBtn=b0?b0.textContent.trim():'تسوق الآن';
  el.classList.add('multi');
- el.removeAttribute('data-act');el.removeAttribute('data-key');el.style.cursor='default';
+ el.removeAttribute('onclick');el.removeAttribute('onkeydown');el.style.cursor='default';
  el.setAttribute('aria-label','السلايدر');
  var dots=el.querySelector('.hero-dots');
  if(dots){
@@ -58,9 +56,7 @@ function buildHero(){
  }
  var track=document.createElement('div');track.className='hero-slides';
  track.innerHTML=HERO.slides.map(function(s,i){
-  var im=esc(String(s.image_url||'').trim()),vd=esc(String(s.video_url||'').trim());
-  if(vd)return '<div class="hslide hvid'+(i===0?' on':'')+'" style="background-image:url(&quot;'+im+'&quot;)"><video muted loop playsinline preload="metadata" poster="'+im+'" src="'+vd+'"></video></div>';
-  return '<div class="hslide'+(i===0?' on':'')+'" style="background-image:url(&quot;'+im+'&quot;)"></div>';
+  return '<div class="hslide'+(i===0?' on':'')+'" style="background-image:url(&quot;'+esc(String(s.image_url||'').trim())+'&quot;)"></div>';
  }).join('');
  el.insertBefore(track,el.firstChild);
  if(b0){b0.onclick=function(ev){ev.stopPropagation();heroCta()}}
@@ -98,11 +94,6 @@ function heroShow(i){
  var s=HERO.slides[HERO.idx]||{};
  var layers=el.querySelectorAll('.hero-slides .hslide'),k;
  for(k=0;k<layers.length;k++)layers[k].classList.toggle('on',k===HERO.idx);
- var vids=el.querySelectorAll('.hero-slides .hslide video');
- for(k=0;k<vids.length;k++){
-  if(vids[k].parentNode.classList.contains('on')){try{vids[k].currentTime=0;var hp=vids[k].play();if(hp&&hp.catch)hp.catch(function(){})}catch(e){}}
-  else{try{vids[k].pause()}catch(e){}}
- }
  var dots=el.querySelectorAll('.hero-dots i');
  for(k=0;k<dots.length;k++)dots[k].classList.toggle('on',k===HERO.idx);
  var box=el.querySelector('.hero-content');
@@ -116,16 +107,13 @@ function heroShow(i){
  },180);
 }
 function heroStop(){if(HERO.timer){clearInterval(HERO.timer);HERO.timer=null}}
-function heroVidPause(){var el=document.getElementById('hero');if(!el)return;var v=el.querySelectorAll('.hero-slides .hslide video');for(var i=0;i<v.length;i++){try{v[i].pause()}catch(e){}}}
-function heroVidResume(){var el=document.getElementById('hero');if(!el)return;var v=el.querySelectorAll('.hero-slides .hslide.on video');for(var i=0;i<v.length;i++){try{var pp=v[i].play();if(pp&&pp.catch)pp.catch(function(){})}catch(e){}}}
-function heroPause(){heroStop();heroVidPause()}
+function heroPause(){heroStop()}
 function heroStart(){
  var el=document.getElementById('hero');
  if(!el||!el.classList.contains('multi'))return;
  if(!HERO.autoplay||HERO.slides.length<2)return;
  try{if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}
  heroStop();
- heroVidResume();
  HERO.timer=setInterval(function(){heroShow(HERO.idx+1)},HERO.speed);
 }
 function heroRestart(){heroStop();heroStart()}
@@ -153,34 +141,6 @@ function applySiteSettings(){
  if(mx)mx.placeholder='إلى '+lab;
  var ct=document.getElementById('cartTotal');if(ct)ct.textContent=money(0);
  applyPaymentMethods(Array.isArray(sf.payment_methods)?sf.payment_methods:null);
- try{applyPwaIcon()}catch(e){}
-}
-
-/* ===== v54: أيقونة التطبيق من إعدادات الموقع ===== */
-var PWA={icon:'',applied:false};
-function applyPwaIcon(){
- var im=(SITE&&SITE.images)||{};
- var icon=String(im.app_icon||'').trim();
- if(!icon)return;                       /* مفيش أيقونة مخصصة: نسيب manifest.json زي ما هو */
- PWA.icon=icon;
- try{
-  document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function(l){l.href=icon});
- }catch(e){}
- try{
-  fetch('manifest.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(m){
-   if(!m||!m.icons)return;
-   m.icons=[
-    {src:icon,sizes:'192x192',type:'image/png',purpose:'any'},
-    {src:icon,sizes:'512x512',type:'image/png',purpose:'any'},
-    {src:icon,sizes:'512x512',type:'image/png',purpose:'maskable'}
-   ];
-   var url=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
-   var link=document.querySelector('link[rel="manifest"]');
-   if(!link){link=document.createElement('link');link.rel='manifest';document.head.appendChild(link)}
-   link.href=url;
-   PWA.applied=true;
-  }).catch(function(){});
- }catch(e){}
 }
 function applyPaymentMethods(pm){
  if(!pm||!pm.length)pm=['cod','vodafone_cash','instapay'];
@@ -210,7 +170,7 @@ function applySiteCategories(){
   var t=el.querySelector('h2'),d=el.querySelector('p'),btn=el.querySelector('button');
   if(t)t.textContent=(c.name_en||c.name_ar||'');
   if(d)d.textContent=(c.description||c.name_ar||'');
-  if(btn){btn.setAttribute('data-act','openCategory');btn.setAttribute('data-arg',String(c.slug))}
+  if(btn)btn.setAttribute('onclick',"openCategory('"+c.slug+"')");
   var img=String(c.image_url||'').trim();if(img)el.style.backgroundImage='url("'+img+'")';
  }
  fillTile(document.getElementById('menTile'),bySlug.men);
@@ -219,7 +179,7 @@ function applySiteCategories(){
  var swc=bySlug['smart-watch'];
  if(swc){var ste=document.getElementById('smartTile');
   if(ste){var simg=String(swc.image_url||'').trim();if(simg)ste.style.backgroundImage='url("'+simg+'")';
-   var sbtn=ste.querySelector('button');if(sbtn){sbtn.setAttribute('data-act','openCategory');sbtn.setAttribute('data-arg','smart-watch')}}}
+   var sbtn=ste.querySelector('button');if(sbtn)sbtn.setAttribute('onclick',"openCategory('smart-watch')")}}
  Object.keys(bySlug).forEach(function(k){var c=bySlug[k];if(CATMETA[k]&&k!=='smart-watch'){if(c.name_ar)CATMETA[k].t=c.name_ar;if(String(c.description||'').trim())CATMETA[k].s=String(c.description).trim()}});
  document.querySelectorAll('.filter[data-g]').forEach(function(chip){
   var g=chip.getAttribute('data-g');if(!g||g==='all')return;
@@ -228,7 +188,7 @@ function applySiteCategories(){
   chip.style.display='';if(c.name_en)chip.textContent=c.name_en;
  });
  document.querySelectorAll('.mm-item').forEach(function(item){
-  var m=item.getAttribute('data-act')==='openCategory'?[null,String(item.getAttribute('data-arg')||'')]:null;if(!m)return;
+  var m=/openCategory\('([^']+)'\)/.exec(item.getAttribute('onclick')||'');if(!m)return;
   var c=bySlug[m[1]],lab=item.querySelector('.mm-t');if(!c||!lab)return;
   lab.textContent=(c.name_en||c.name_ar||lab.textContent);
  });
@@ -271,15 +231,15 @@ function setGender(g){gender=g;document.getElementById('products').classList.tog
 function stockNum(p){var v=p?p.stock_quantity:null;if(v===null||v===undefined||v==='')return null;var n=Number(v);return isNaN(n)?null:Math.max(0,n)}
 function stockOf(id){var p=products.find(function(x){return x.id===id});return p?stockNum(p):null}
 function addBtnHtml(p){var st=stockNum(p);
- if(st===0)return '<button class="add-btn off" data-act="outOfStock">نفدت الكمية</button>';
- return '<button class="add-btn" data-act="addCartStop" data-arg="'+esc(p.id)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h2l2.2 12h12L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg> أضف للسلة</button>'+(st!==null&&st<=3?'<div class="stock-low">باقي '+st+' بس</div>':'');
+ if(st===0)return '<button class="add-btn off" onclick="event.stopPropagation();toast(\'المنتج ده خلص خلاص — مش متوفر حاليًا\')">نفدت الكمية</button>';
+ return '<button class="add-btn" onclick="event.stopPropagation();addCart(\''+p.id+'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h2l2.2 12h12L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg> أضف للسلة</button>'+(st!==null&&st<=3?'<div class="stock-low">باقي '+st+' بس</div>':'');
 }
 function stockBadgeHtml(p){return stockNum(p)===0?'<span class="stock-out">نفدت الكمية</span>':''}
 function clampCartToStock(){var changed=false;
  cart.forEach(function(x){var st=stockOf(x.id);if(st==null)return;if(st<=0){x.qty=0;changed=true}else if(Number(x.qty)>st){x.qty=st;changed=true}});
  if(changed){cart=cart.filter(function(x){return Number(x.qty)>0});saveCart();try{updateCart()}catch(e){}toast('عدّلنا الكميات في سلتك حسب المتوفر')}
 }
-function productCard(p,i){let image=p.primary_image||ASSETS['watch'+(i%4+1)];return `<article class="product" style="cursor:pointer" data-act="openProduct" data-arg="${esc(p.id)}"><div class="product-image"><img src="${esc(image)}" alt="${esc(p.name_ar)}" loading="lazy"><button class="wish${favs.includes(p.id)?' active':''}" aria-label="أضف للمفضلة" data-act="wishToggle" data-arg="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 8.7c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8.8 2.7z"/></svg></button>${p.compare_at_price&&p.compare_at_price>p.price?`<span class="discount">خصم ${Math.round((1-p.price/p.compare_at_price)*100)}%</span>`:''}</div><div class="product-info"><h3>${esc(p.name_ar)}</h3>${stockBadgeHtml(p)}<div class="price">${money(p.price)} ${p.compare_at_price&&p.compare_at_price>p.price?`<span class="old-price">${money(p.compare_at_price)}</span>`:''}</div>${addBtnHtml(p)}</div></article>`}
+function productCard(p,i){let image=p.primary_image||ASSETS['watch'+(i%4+1)];return `<article class="product" style="cursor:pointer" onclick="openProduct('${p.id}')"><div class="product-image"><img src="${esc(image)}" alt="${esc(p.name_ar)}" loading="lazy"><button class="wish${favs.includes(p.id)?' active':''}" aria-label="أضف للمفضلة" onclick="event.stopPropagation();toggleFav('${p.id}',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 8.7c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8.8 2.7z"/></svg></button>${p.compare_at_price&&p.compare_at_price>p.price?`<span class="discount">خصم ${Math.round((1-p.price/p.compare_at_price)*100)}%</span>`:''}</div><div class="product-info"><h3>${esc(p.name_ar)}</h3>${stockBadgeHtml(p)}<div class="price">${money(p.price)} ${p.compare_at_price&&p.compare_at_price>p.price?`<span class="old-price">${money(p.compare_at_price)}</span>`:''}</div>${addBtnHtml(p)}</div></article>`}
 var catState={gender:'all',catId:null,minP:null,maxP:null,brands:[],inStock:false,onSale:false,sort:'new',page:1};
 var CATPAGE=12;
 var CATMETA={men:{t:'ساعات رجالية',s:'تصاميم عصرية تناسب ذوقك',img:'men'},women:{t:'ساعات حريمي',s:'أناقة في كل تفاصيلك',img:'women'},couple:{t:'ساعات كابلز',s:'ساعات متناسقة للأزواج',img:'couple'},'smart-watch':{t:'Smart Watch',s:'أحدث الساعات الذكية',img:'smartb'},all:{t:'كل المنتجات',s:'تشكيلة 5DER الكاملة',img:'hero'}};
@@ -310,7 +270,7 @@ function renderCatBrands(){var scope=products.filter(function(p){return catState
 var brands=[];scope.forEach(function(p){if(p.brand&&brands.indexOf(p.brand)<0)brands.push(p.brand)});
 var blk=document.getElementById('cfBrandBlock');
 if(!brands.length){blk.hidden=true;return}
-blk.hidden=false;document.getElementById('cfBrands').innerHTML=brands.map(function(b){return '<label class="cf-check"><input type="checkbox" value="'+esc(b)+'" data-chg="toggleCatBrand"> '+esc(b)+'</label>'}).join('')}
+blk.hidden=false;document.getElementById('cfBrands').innerHTML=brands.map(function(b){return '<label class="cf-check"><input type="checkbox" value="'+esc(b)+'" onchange="toggleCatBrand(this)"> '+esc(b)+'</label>'}).join('')}
 function toggleCatBrand(el){var v=el.value,i=catState.brands.indexOf(v);if(el.checked&&i<0)catState.brands.push(v);if(!el.checked&&i>=0)catState.brands.splice(i,1);catState.page=1;renderCategory()}
 function clearCatFilters(){catState.minP=null;catState.maxP=null;catState.brands=[];catState.inStock=false;catState.onSale=false;catState.page=1;
 document.getElementById('cfMin').value='';document.getElementById('cfMax').value='';document.getElementById('cfStock').checked=false;document.getElementById('cfSale').checked=false;
@@ -327,9 +287,9 @@ var pages=Math.max(1,Math.ceil(list.length/CATPAGE));if(catState.page>pages)catS
 var start=(catState.page-1)*CATPAGE,slice=list.slice(start,start+CATPAGE);
 document.getElementById('catCount').textContent=list.length?('النتائج: '+list.length+' '+arCount(list.length)):'';
 document.getElementById('catGrid').innerHTML=slice.length?slice.map(function(p,i){return productCard(p,start+i)}).join(''):(catState.brands.length||catState.inStock||catState.onSale||catState.minP!=null||catState.maxP!=null)?'<div class="empty">مفيش منتجات مطابقة هنا لسه.<br><small>جرّب تمسح الفلاتر أو شوف قسم تاني.</small></div>':'<div class="empty">لسه مفيش منتجات في القسم ده.<br><small>شوف الأقسام التانية، أو كلّمنا واتساب ونقولك أول ما ينزل جديد.</small></div>';
-document.getElementById('catPages').innerHTML=pages>1?('<button '+(catState.page===1?'disabled':'')+' data-act="catGo" data-arg="'+(catState.page-1)+'" aria-label="السابق">❯</button>'
-+Array.from({length:pages},function(_,i){return '<button class="'+(catState.page===i+1?'active':'')+'" data-act="catGo" data-arg="'+(i+1)+'">'+(i+1)+'</button>'}).join('')
-+'<button '+(catState.page===pages?'disabled':'')+' data-act="catGo" data-arg="'+(catState.page+1)+'" aria-label="التالي">❮</button>'):''}
+document.getElementById('catPages').innerHTML=pages>1?('<button '+(catState.page===1?'disabled':'')+' onclick="catGo('+(catState.page-1)+')" aria-label="السابق">❯</button>'
++Array.from({length:pages},function(_,i){return '<button class="'+(catState.page===i+1?'active':'')+'" onclick="catGo('+(i+1)+')">'+(i+1)+'</button>'}).join('')
++'<button '+(catState.page===pages?'disabled':'')+' onclick="catGo('+(catState.page+1)+')" aria-label="التالي">❮</button>'):''}
 function catGo(p){catState.page=p;renderCategory();document.getElementById('catView').scrollIntoView({behavior:'smooth'})}
 var pdpState={id:null,qty:1};
 var GLABEL={men:'رجالي',women:'حريمي',couple:'كابلز','smart-watch':'Smart Watch',unisex:'للجنسين'};
@@ -351,14 +311,7 @@ try{history.replaceState(null,' ',location.pathname)}catch(e){}
 pdpState.id=null;openCategory(g)}
 function checkProductHash(){var m=(location.hash||'').match(/^#p-(.+)$/);if(m&&products.length)openProduct(m[1])}
 window.addEventListener('hashchange',checkProductHash);
-function pdpImg(src,el){var im=document.getElementById('pdpMainImg'),v=document.getElementById('pdpMainVid');
- if(v){try{v.pause()}catch(e){}v.hidden=true}
- if(im){im.hidden=false;im.src=src}
- document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)})}
-function pdpShowVideo(el){var im=document.getElementById('pdpMainImg'),v=document.getElementById('pdpMainVid');if(!v)return;
- if(im)im.hidden=true;v.hidden=false;
- document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)});
- try{var pp=v.play();if(pp&&pp.catch)pp.catch(function(){})}catch(e){}}
+function pdpImg(src,el){document.getElementById('pdpMainImg').src=src;document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)})}
 function pdpQty(n){var p=products.find(function(x){return x.id===pdpState.id});if(!p)return;
 var max=Number(p.stock_quantity)>0?Number(p.stock_quantity):99;
 pdpState.qty=Math.min(max,Math.max(1,pdpState.qty+n));document.getElementById('pdpQtyVal').textContent=pdpState.qty}
@@ -378,7 +331,7 @@ function pdpBuyNow(){addCartQty(pdpState.id,pdpState.qty,pdpState.color);openChe
 function pdpColorBox(p){var cs=productColors(p);pdpState.color=cs.length?cs[0].name:'';
 if(!cs.length)return '';
 return '<div class="pdp-colors"><div class="pdp-colors-h">اللون: <b id="pdpColorName">'+esc(cs[0].name)+'</b></div><div class="pdp-swatches">'
-+cs.map(function(c,i){return '<button type="button" class="pdp-color'+(i===0?' active':'')+'" data-act="pdpColor" data-arg="'+i+'"><i style="background:'+esc(c.swatch)+'"></i>'+esc(c.name)+'</button>'}).join('')
++cs.map(function(c,i){return '<button type="button" class="pdp-color'+(i===0?' active':'')+'" onclick="pdpColor('+i+',this)"><i style="background:'+esc(c.swatch)+'"></i>'+esc(c.name)+'</button>'}).join('')
 +'</div></div>'}
 function pdpRelated(p){var rest=products.filter(function(x){return x.id!==p.id});
 var same=rest.filter(function(x){return x.gender===p.gender}),other=rest.filter(function(x){return x.gender!==p.gender});
@@ -386,32 +339,31 @@ var pick=same.concat(other).slice(0,8);
 if(!pick.length)return '';
 return '<section class="pdp-related"><h2>منتجات مقترحة</h2><div class="pdp-rel-grid">'
 +pick.map(function(x){var img=(x.images&&x.images.length?x.images[0]:(x.primary_image||ASSETS.watch1));
-return '<div class="pdp-rel-card" data-act="openProduct" data-arg="'+esc(x.id)+'"><img src="'+esc(img)+'" alt="'+esc(x.name_ar)+'" loading="lazy"><b>'+esc(x.name_ar)+'</b><small>'+money(x.price)+'</small></div>'}).join('')
+return '<div class="pdp-rel-card" onclick="openProduct(\''+x.id+'\')"><img src="'+esc(img)+'" alt="'+esc(x.name_ar)+'" loading="lazy"><b>'+esc(x.name_ar)+'</b><small>'+money(x.price)+'</small></div>'}).join('')
 +'</div></section>'}
-function renderProduct(p){var imgs=(p.images&&p.images.length?p.images:(p.primary_image?[p.primary_image]:[ASSETS.watch1]));var vid=String(p.video_url||'').trim();
+function renderProduct(p){var imgs=(p.images&&p.images.length?p.images:(p.primary_image?[p.primary_image]:[ASSETS.watch1]));
 var inStock=Number(p.stock_quantity)>0;
 var g=['men','women','couple','smart-watch'].indexOf(p.gender)>=0?p.gender:'all';
 var share=location.origin+location.pathname+'#p-'+p.id;
 var specs=[['القسم',GLABEL[p.gender]||GLABEL.unisex],['التوفر',inStock?('متوفر ('+p.stock_quantity+' قطعة)'):'غير متوفر حاليًا']];
 if(p.brand)specs.unshift(['الماركة',p.brand]);
 if(p.sku)specs.push(['رقم الموديل',p.sku]);
-var html='<button class="back-home" data-act="goHomePage" aria-label="رجوع للصفحة الرئيسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع للرئيسية</button><nav class="crumbs pdp-crumbs"><a data-act="closeProduct">الرئيسية</a> ‹ <a data-act="pdpToCategory" data-arg="'+g+'">'+esc(CATMETA[g].t)+'</a> ‹ <b>'+esc(p.name_ar)+'</b></nav>'
+var html='<button class="back-home" onclick="goHomePage()" aria-label="رجوع للصفحة الرئيسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع للرئيسية</button><nav class="crumbs pdp-crumbs"><a onclick="closeProduct()">الرئيسية</a> ‹ <a onclick="pdpToCategory(\''+g+'\')">'+esc(CATMETA[g].t)+'</a> ‹ <b>'+esc(p.name_ar)+'</b></nav>'
 +'<div class="pdp-body"><div class="pdp-gallery"><div class="pdp-main"><img id="pdpMainImg" src="'+esc(imgs[0])+'" alt="'+esc(p.name_ar)+'">'
-+(vid?'<video id="pdpMainVid" class="pdp-vid" hidden controls playsinline preload="none" muted poster="'+esc(imgs[0])+'" src="'+esc(vid)+'"></video>':'')
 +(p.compare_at_price&&p.compare_at_price>p.price?'<span class="discount pdp-badge">خصم '+Math.round((1-p.price/p.compare_at_price)*100)+'%</span>':'')+'</div>'
-+((imgs.length>1||vid)?'<div class="pdp-thumbs">'+imgs.map(function(u,i){return '<img class="pdp-thumb'+(i===0?' active':'')+'" src="'+esc(u)+'" alt="" data-act="pdpImg" data-arg="'+esc(u)+'">'}).join('')+(vid?'<button type="button" class="pdp-thumb pdp-vthumb" data-act="pdpVid" aria-label="فيديو المنتج"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>':'')+'</div>':'')+'</div>'
++(imgs.length>1?'<div class="pdp-thumbs">'+imgs.map(function(u,i){return '<img class="pdp-thumb'+(i===0?' active':'')+'" src="'+esc(u)+'" alt="" onclick="pdpImg(\''+esc(u)+'\',this)">'}).join('')+'</div>':'')+'</div>'
 +'<div class="pdp-info"><h1 class="pdp-title">'+esc(p.name_ar)+'</h1>'
 +'<div class="pdp-price"><b>'+money(p.price)+'</b>'+(p.compare_at_price&&p.compare_at_price>p.price?'<span class="old-price">'+money(p.compare_at_price)+'</span>':'')+'</div>'
 +pdpColorBox(p)
 +(p.description_ar?'<p class="pdp-desc">'+esc(p.description_ar)+'</p>':'')
-+(inStock?'<div class="pdp-qtyrow"><div class="qty pdp-qty"><button data-act="pdpQty" data-arg="-1">−</button><span id="pdpQtyVal">1</span><button data-act="pdpQty" data-arg="1">+</button></div></div>'
-+'<button class="gold-btn pdp-add" data-act="pdpAdd" data-arg="'+esc(p.id)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px;height:17px;vertical-align:-3px"><path d="M3 3h2l2.2 12h12L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg> أضف للسلة</button>'
-+'<button class="pdp-buy" data-act="pdpBuyNow">⚡ اشتري الآن</button>'
++(inStock?'<div class="pdp-qtyrow"><div class="qty pdp-qty"><button onclick="pdpQty(-1)">−</button><span id="pdpQtyVal">1</span><button onclick="pdpQty(1)">+</button></div></div>'
++'<button class="gold-btn pdp-add" onclick="addCartQty(\''+p.id+'\',pdpState.qty,pdpState.color)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:17px;height:17px;vertical-align:-3px"><path d="M3 3h2l2.2 12h12L22 7H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg> أضف للسلة</button>'
++'<button class="pdp-buy" onclick="pdpBuyNow()">⚡ اشتري الآن</button>'
 :'<div class="notice">نفدت الكمية مؤقتًا، تابعنا أو كلمنا واتساب لمعرفة موعد التوفر.</div>')
 +'<div class="pdp-acc">'
-+'<button class="pdp-acc-h" id="pdpSpecs-h" data-act="pdpToggle" data-arg="pdpSpecs">المواصفات<span class="pdp-chev">⌄</span></button>'
++'<button class="pdp-acc-h" id="pdpSpecs-h" onclick="pdpToggle(\'pdpSpecs\')">المواصفات<span class="pdp-chev">⌄</span></button>'
 +'<div class="pdp-acc-b" id="pdpSpecs" hidden>'+specs.map(function(r){return '<div class="pdp-spec"><span>'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>'}).join('')+'</div>'
-+(p.description_ar?'<button class="pdp-acc-h" id="pdpAbout-h" data-act="pdpToggle" data-arg="pdpAbout">عن الساعة<span class="pdp-chev">⌄</span></button><div class="pdp-acc-b" id="pdpAbout" hidden><p>'+esc(p.description_ar)+'</p></div>':'')
++(p.description_ar?'<button class="pdp-acc-h" id="pdpAbout-h" onclick="pdpToggle(\'pdpAbout\')">عن الساعة<span class="pdp-chev">⌄</span></button><div class="pdp-acc-b" id="pdpAbout" hidden><p>'+esc(p.description_ar)+'</p></div>':'')
 +'</div>'
 +'<div class="pdp-share"><span>مشاركة المنتج:</span>'
 +'<a target="_blank" rel="noopener" aria-label="واتساب" href="https://wa.me/?text='+encodeURIComponent(p.name_ar+' '+share)+'"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893 0-3.557-.014-7.114-.014-10.671"/></svg></a>'
@@ -420,7 +372,7 @@ var html='<button class="back-home" data-act="goHomePage" aria-label="رجوع �
 +'</div></div>'+pdpRelated(p);
 document.getElementById('pdpBody').innerHTML=html}
 function renderProducts(){let list=products.filter(p=>(gender==='all'||p.gender===gender||p.gender==='unisex'));let sort=document.getElementById('sort')?.value||'new';if(sort==='low')list.sort((a,b)=>a.price-b.price);if(sort==='high')list.sort((a,b)=>b.price-a.price);let grid=document.getElementById('productGrid');if(!list.length){grid.innerHTML='<div class="empty">مساحة جاهزة لمنتجاتك الأصلية ✨<br><small>أضف المنتجات والصور والأسعار من قاعدة بيانات المتجر الجديدة، وستظهر هنا تلقائيًا.</small></div>';return}grid.innerHTML=list.map((p,i)=>productCard(p,i)).join('')}
-async function loadProducts(){try{if(!window.supabase)return;db=db||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);var PCOLS='id,category_id,name_ar,name_en,description_ar,sku,price,compare_at_price,gender,stock_quantity,brand,colors,video_url';let {data,error}=await db.from('products').select(PCOLS).eq('is_active',true).order('created_at',{ascending:false});if(error){let r2=await db.from('products').select(PCOLS.replace(',video_url','')).eq('is_active',true).order('created_at',{ascending:false});if(!r2.error){data=r2.data;error=null}}if(error)throw error;let ids=(data||[]).map(p=>p.id),imgs=[];if(ids.length){let res=await db.from('product_images').select('product_id,image_url,is_primary,sort_order').in('product_id',ids).order('sort_order');imgs=res.data||[]}products=(data||[]).map(p=>({...p,images:imgs.filter(i=>i.product_id===p.id).map(i=>i.image_url),primary_image:imgs.find(i=>i.product_id===p.id&&i.is_primary)?.image_url||imgs.find(i=>i.product_id===p.id)?.image_url||''}));renderProducts();try{clampCartToStock()}catch(e){}checkProductHash()}catch(e){console.warn('Product sync pending:',e.message);document.getElementById('productGrid').innerHTML='<div class="empty">المتجر جاهز لإضافة منتجاتك. لم تتم إضافة المنتجات الأصلية بعد.</div>'}}
+async function loadProducts(){try{if(!window.supabase)return;db=db||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);let _q1=db.from('products').select('id,category_id,name_ar,name_en,description_ar,sku,price,compare_at_price,gender,stock_quantity,brand,colors').eq('is_active',true).order('created_at',{ascending:false}),_q2=db.from('product_images').select('product_id,image_url,is_primary,sort_order').order('sort_order'),_rs=await Promise.all([_q1,_q2]);let data=_rs[0].data,error=_rs[0].error;if(error)throw error;let ids=(data||[]).map(p=>p.id),imgs=(_rs[1]&&_rs[1].data)||[];products=(data||[]).map(p=>({...p,images:imgs.filter(i=>i.product_id===p.id).map(i=>i.image_url),primary_image:imgs.find(i=>i.product_id===p.id&&i.is_primary)?.image_url||imgs.find(i=>i.product_id===p.id)?.image_url||''}));renderProducts();try{clampCartToStock()}catch(e){}checkProductHash()}catch(e){console.warn('Product sync pending:',e.message);document.getElementById('productGrid').innerHTML='<div class="empty">المتجر جاهز لإضافة منتجاتك. لم تتم إضافة المنتجات الأصلية بعد.</div>'}}
 function cartKey(x){return String(x&&x.id)+'|'+String((x&&x.color)||'')}
 function normCart(){cart=(Array.isArray(cart)?cart:[]).filter(function(x){return x&&x.id}).map(function(x){return Object.assign({},x,{qty:Number(x.qty)||1,price:Number(x.price)||0,color:(x&&x.color)?String(x.color):''})})}
 function colorParts(c){var t=String(c||'').trim();var i=t.indexOf(':');if(i<0)return {name:t,swatch:''};return {name:t.slice(0,i).trim(),swatch:t.slice(i+1).trim()}}
@@ -443,7 +395,7 @@ return ''}
 function productColors(p){var a=(p&&p.colors)||[];if(!Array.isArray(a))return [];return a.map(colorParts).filter(function(c){return c.name}).map(function(c){return {name:c.name,swatch:c.swatch||nameSwatch(c.name)||'linear-gradient(135deg,#b9b3aa,#8d867c)'}})}
 function saveCart(){localStorage.setItem('5der_cart_v2',JSON.stringify(cart));updateCart()}
 function addCart(id){addCartQty(id,1,'')}
-function updateCart(){normCart();let count=cart.reduce((s,x)=>s+x.qty,0);document.getElementById('cartCount').textContent=count;document.getElementById('mobileCount').textContent=count;document.getElementById('mobileCount').style.display=count?'grid':'none';document.getElementById('cartItems').innerHTML=cart.length?cart.map((x,i)=>`<div class="cart-item">${x.img?`<img src="${esc(x.img)}" alt="">`:''}<div class="ci-info"><b>${esc(x.name)}</b><small>${money(x.price)} × ${x.qty}${x.color?' · '+esc(x.color):''}</small></div><div class="ci-side"><div class="qty"><button data-act="changeQty" data-arg="${i}" data-arg2="-1">−</button>${x.qty}<button data-act="changeQty" data-arg="${i}" data-arg2="1">+</button></div><button class="ci-del" aria-label="حذف من السلة" data-act="removeCartItem" data-arg="${i}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button></div></div>`).join(''):'<p style="color:#6f6f6f;text-align:center;padding:20px">السلة فارغة حاليًا.</p>';document.getElementById('cartTotal').textContent=money(cart.reduce((s,x)=>s+x.price*x.qty,0))}
+function updateCart(){normCart();let count=cart.reduce((s,x)=>s+x.qty,0);document.getElementById('cartCount').textContent=count;document.getElementById('mobileCount').textContent=count;document.getElementById('mobileCount').style.display=count?'grid':'none';document.getElementById('cartItems').innerHTML=cart.length?cart.map((x,i)=>`<div class="cart-item">${x.img?`<img src="${esc(x.img)}" alt="">`:''}<div class="ci-info"><b>${esc(x.name)}</b><small>${money(x.price)} × ${x.qty}${x.color?' · '+esc(x.color):''}</small></div><div class="ci-side"><div class="qty"><button onclick="changeQty(${i},-1)">−</button>${x.qty}<button onclick="changeQty(${i},1)">+</button></div><button class="ci-del" aria-label="حذف من السلة" onclick="removeCartItem(${i})"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button></div></div>`).join(''):'<p style="color:#6f6f6f;text-align:center;padding:20px">السلة فارغة حاليًا.</p>';document.getElementById('cartTotal').textContent=money(cart.reduce((s,x)=>s+x.price*x.qty,0))}
 function changeQty(i,n){let p=cart[i];if(!p)return;var avail=stockOf(p.id);if(n>0&&avail!=null&&p.qty+n>avail){toast('الكمية المتاحة '+avail+' بس');p.qty=avail}else{p.qty+=n}if(p.qty<=0)cart.splice(i,1);saveCart()}
 function removeCartItem(i){cart.splice(i,1);saveCart();toast('تم حذف المنتج من السلة')}
 function openCart(){closeAllModals();updateCart();document.getElementById('cartModal').classList.add('open')}function openAccount(){var p=document.getElementById('acctPage');if(!p)return;p.classList.add('open');try{document.body.style.overflow='hidden'}catch(e){}renderAccount()}
@@ -493,7 +445,7 @@ function pickReceipt(el){var f=(el.files&&el.files[0])||null,m=document.getEleme
  if(!/^image\/(jpeg|png|webp)$/i.test(f.type)){el.value='';receiptFile=null;if(pv){pv.hidden=true;pv.innerHTML=''}if(m){m.className='field-note rc-msg-err';m.textContent='الصورة لازم تكون JPG أو PNG أو WEBP.'}toast('الصورة لازم تكون JPG أو PNG أو WEBP');return}
  if(f.size>5*1024*1024){el.value='';receiptFile=null;if(pv){pv.hidden=true;pv.innerHTML=''}if(m){m.className='field-note rc-msg-err';m.textContent='حجم الصورة أكبر من 5 ميجا. صغّرها وجرب تاني.'}toast('حجم الصورة أكبر من 5 ميجا');return}
  receiptFile=f;if(m){m.className='field-note';m.textContent=''}
- if(pv){pv.hidden=false;pv.innerHTML='<img id="rcImg" alt="صورة التحويل"><button type="button" class="rc-del" data-act="clearReceipt" aria-label="حذف الصورة">×</button>';document.getElementById('rcImg').src=URL.createObjectURL(f)}}
+ if(pv){pv.hidden=false;pv.innerHTML='<img id="rcImg" alt="صورة التحويل"><button type="button" class="rc-del" onclick="clearReceipt(false)" aria-label="حذف الصورة">×</button>';document.getElementById('rcImg').src=URL.createObjectURL(f)}}
 function uploadReceipt(onum){return new Promise(function(res){try{
  var db2=ensureDb();if(!db2||!receiptFile){res(false);return}
  var ext=(receiptFile.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');if(ext==='jpeg')ext='jpg';if(['jpg','png','webp'].indexOf(ext)<0)ext='jpg';
@@ -510,7 +462,7 @@ if(v==='cod'){el.innerHTML='<div class="payinfo">هتدفع كاش للمندو�
 var link=payLink(v),handle=payHandle(v);
 if(!link&&!handle){el.innerHTML='<div class="payinfo">بيانات التحويل هتوصلك على واتساب بعد تأكيد الطلب.</div>';return}
 el.innerHTML='<div class="payinfo"><b>'+payLabel(v)+'</b>'
-+(handle?'<div class="pay-handle"><span>'+(v==='vodafone_cash'?'رقم التحويل':'العنوان')+':</span><b dir="ltr">'+esc(handle)+'</b><button type="button" class="copy-btn" data-act="copyHandle" data-arg="'+esc(handle)+'">نسخ</button></div>':'')
++(handle?'<div class="pay-handle"><span>'+(v==='vodafone_cash'?'رقم التحويل':'العنوان')+':</span><b dir="ltr">'+esc(handle)+'</b><button type="button" class="copy-btn" onclick="copyHandle(\''+esc(handle)+'\')">نسخ</button></div>':'')
 +(link?'<a class="pay-btn" href="'+esc(link)+'" target="_blank" rel="noopener">'+(v==='instapay'?'ادفع بـ InstaPay':'ادفع بفودافون كاش')+' ↗</a>':'')
 +'<small>حوّل مبلغ الطلب على '+payLabel(v)+'، وبعدها ارفع صورة التحويل تحت عشان تكمّل الطلب. الطلب مش هيتحرك لحد ما نراجع التحويل.</small></div>'}
 function copyHandle(h){try{navigator.clipboard.writeText(h);toast('تم النسخ')}catch(e){try{var t=document.createElement('textarea');t.value=h;document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);toast('تم النسخ')}catch(e2){toast(h)}}}
@@ -526,9 +478,9 @@ el.innerHTML='<div class="done-box"><div class="done-ic">✓</div><h3>تم اس�
 +'<p class="field-note" id="coReceiptNote"></p>'
 +'<p class="field-note">طلبك محفوظ وحالته «'+ordStatus(NEW_ORDER_STATUS)[0]+'». '+(online?'الدفع بيتأكد بعد ما نراجع سكرين التحويل.':'هتدفع كاش للمندوب عند التسليم.')+'</p>'
 +(online&&link?('<a class="ghost-btn pay-open" href="'+esc(link)+'" target="_blank" rel="noopener">افتح لينك الدفع ('+payLabel(pay)+') ↗</a>'):'')
-+(online?('<button class="gold-btn wa-shot" data-act="sendTransferShot" data-arg="'+esc(num)+'" data-arg2="'+Number(total||0)+'" data-arg3="'+esc(pay)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" style="width:17px;height:17px;vertical-align:-3px"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> بعت سكرين التحويل على واتساب</button>'):'')
-+'<button class="ghost-btn" data-act="continueShopping">متابعة التسوق</button>'
-+'<button class="ghost-btn" data-act="openTrackPrefilled">تتبع الطلب</button></div>'}
++(online?('<button class="gold-btn wa-shot" onclick="sendTransferShot(\''+esc(num)+'\','+Number(total||0)+',\''+esc(pay)+'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" style="width:17px;height:17px;vertical-align:-3px"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> بعت سكرين التحويل على واتساب</button>'):'')
++'<button class="ghost-btn" onclick="closeCheckout();if(session)renderAccount()">متابعة التسوق</button>'
++'<button class="ghost-btn" onclick="openTrackPrefilled()">تتبع الطلب</button></div>'}
 function sendTransferShot(onum,total,pay){var num=String(onum||'').replace(/^ORD-/,'');
 var txt='طلب رقم ORD-'+num+' — '+payLabel(pay)+(total?(' — '+money(total)):'')+'\nمرفق سكرين التحويل.';
 window.open('https://wa.me/'+STORE_WA+'?text='+encodeURIComponent(txt),'_blank')}
@@ -546,7 +498,7 @@ function coQty(i,n){var p=cart[i];if(!p)return;changeQty(i,n);renderCoSummary()}
 function coRemove(i){if(!cart[i])return;removeCartItem(i);renderCoSummary()}
 var CO_DEL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 function renderCoSummary(){var el=document.getElementById('coSummary');if(!el)return;var tbx=document.getElementById('coTotalBtn'),cbx=tbx?tbx.parentNode:null;if(cbx){cbx.disabled=!cart.length;cbx.style.opacity=cart.length?'':'0.5'}if(!cart.length){el.innerHTML='<div class="co-title">ملخص الطلب</div><p style="color:#6f6f6f;text-align:center;padding:14px 0;margin:0">السلة فاضية حاليًا.</p>';if(tbx)tbx.textContent='السلة فاضية';return}var sub=cart.reduce(function(s,x){return s+x.price*x.qty},0);var fee=shipFee(),gov=gv('cgov');
-el.innerHTML='<div class="co-title">ملخص الطلب</div>'+cart.map(function(x,i){return '<div class="co-item">'+(x.img?'<img src="'+esc(x.img)+'" alt="">':'')+'<div class="co-item-info"><b>'+esc(x.name)+'</b><small>'+money(x.price)+' × '+x.qty+(x.color?(' · '+esc(x.color)):'')+'</small><div class="co-item-ctl"><div class="qty"><button type="button" data-act="coQty" data-arg="'+i+'" data-arg2="-1" aria-label="تقليل الكمية">−</button>'+x.qty+'<button type="button" data-act="coQty" data-arg="'+i+'" data-arg2="1" aria-label="زيادة الكمية">+</button></div><button type="button" class="ci-del" aria-label="حذف من السلة" data-act="coRemove" data-arg="'+i+'">'+CO_DEL+'</button></div></div><div class="co-item-total">'+money(x.price*x.qty)+'</div></div>'}).join('')
+el.innerHTML='<div class="co-title">ملخص الطلب</div>'+cart.map(function(x,i){return '<div class="co-item">'+(x.img?'<img src="'+esc(x.img)+'" alt="">':'')+'<div class="co-item-info"><b>'+esc(x.name)+'</b><small>'+money(x.price)+' × '+x.qty+(x.color?(' · '+esc(x.color)):'')+'</small><div class="co-item-ctl"><div class="qty"><button type="button" onclick="coQty('+i+',-1)" aria-label="تقليل الكمية">−</button>'+x.qty+'<button type="button" onclick="coQty('+i+',1)" aria-label="زيادة الكمية">+</button></div><button type="button" class="ci-del" aria-label="حذف من السلة" onclick="coRemove('+i+')">'+CO_DEL+'</button></div></div><div class="co-item-total">'+money(x.price*x.qty)+'</div></div>'}).join('')
 +'<div class="co-totals"><div><span>المجموع الفرعي</span><b>'+money(sub)+'</b></div><div><span>الشحن</span><b>'+(fee!=null?money(fee):(gov?'<span style="color:#b3261e">غير متاح للمحافظة دي</span>':'اختار المحافظة أولًا'))+'</b></div><div class="co-grand"><span>الإجمالي</span><b>'+(fee!=null?money(sub+fee):(money(sub)+' + الشحن'))+'</b></div></div>'+(gov&&fee==null?shipBlockHtml(gov):'');
 var tb=document.getElementById('coTotalBtn');if(tb)tb.textContent=fee!=null?money(sub+fee):money(sub)}
 function closeModal(id){var e=document.getElementById(id);if(e)e.classList.remove('open');if(id==='checkoutModal'){try{document.body.style.overflow=''}catch(err){}}}
@@ -621,21 +573,21 @@ else if(t==='forgot'){var af=document.getElementById('authForgot');if(af)af.hidd
 else{var al=document.getElementById('authLogin');if(al){al.hidden=false;document.getElementById('tabLogin').classList.add('active')}}}
 function setIdMode(m){idMode=m;document.getElementById('idEmail').classList.toggle('active',m==='email');document.getElementById('idPhone').classList.toggle('active',m==='phone');document.getElementById('semail').hidden=m!=='email';document.getElementById('sphone').hidden=m!=='phone';var sr=document.getElementById('srec');if(sr)sr.hidden=m!=='phone'}
 function renderAccount(){var b=document.getElementById('acctBody');if(!b)return;
-if(recoveryMode){var at=document.getElementById('acctTitle');if(at)at.textContent='كلمة مرور جديدة';b.innerHTML='<div class="acct-card"><h3 class="acct-h">كلمة مرور جديدة</h3><p class="field-note" style="margin-bottom:12px">اكتب كلمة مرور جديدة لحسابك.</p><div class="authform"><input id="npass" type="password" placeholder="كلمة المرور الجديدة (٦ أحرف على الأقل)" dir="ltr"><button class="gold-btn" data-act="setNewPass">حفظ كلمة المرور</button></div></div>';return}
-if(!session){b.innerHTML='<div class="acct-card acct-auth"><div class="authtabs"><button id="tabLogin" class="active" data-act="authTab" data-arg="login">تسجيل الدخول</button><button id="tabSignup" data-act="authTab" data-arg="signup">حساب جديد</button></div>'
-+'<div id="authLogin" class="authform"><input id="lident" placeholder="البريد الإلكتروني أو رقم الهاتف" dir="ltr"><input id="lpass" type="password" placeholder="كلمة المرور" dir="ltr"><button class="linkbtn" data-act="authTab" data-arg="forgot">نسيت كلمة السر؟</button><button class="gold-btn" data-act="signIn">دخول</button></div>'
-+'<div id="authSignup" class="authform" hidden><input id="sname" placeholder="الاسم بالكامل"><div class="idtoggle"><button type="button" id="idEmail" class="active" data-act="setIdMode" data-arg="email">بالإيميل</button><button type="button" id="idPhone" data-act="setIdMode" data-arg="phone">برقم الهاتف</button></div><input id="semail" type="email" placeholder="البريد الإلكتروني" dir="ltr"><input id="sphone" placeholder="رقم الهاتف (01xxxxxxxxx)" dir="ltr" inputmode="tel" hidden><input id="srec" type="email" placeholder="بريد لاسترجاع كلمة السر (اختياري)" dir="ltr" hidden><input id="spass" type="password" placeholder="كلمة المرور (٦ أحرف على الأقل)" dir="ltr"><button class="gold-btn" id="btnSignup" data-act="signUp">إنشاء الحساب</button><small class="field-note">بياناتك بتتحفظ بأمان في قاعدة بيانات المتجر، وطلباتك ومفضلتك بتوصل لحسابك. لو سجلت برقم هاتف، اربط بريد إلكتروني من صفحة حسابك بعد التسجيل عشان تقدر تسترجع كلمة السر لو نسيتها.</small></div>'
-+'<div id="authForgot" class="authform" hidden><div class="idtoggle"><button type="button" id="fpEmail" class="active" data-act="setFpMode" data-arg="email">بالإيميل</button><button type="button" id="fpPhone" data-act="setFpMode" data-arg="phone">برقم الهاتف</button></div>'
-+'<div id="fpEmailBox" class="authform"><small class="field-note">اكتب بريدك وهنبعتلك لينك تعمل بيه كلمة سر جديدة.</small><input id="femail" type="email" placeholder="البريد الإلكتروني" dir="ltr"><button class="gold-btn" data-act="sendReset">إرسال اللينك</button></div>'
-+'<div id="fpPhoneBox" class="authform" hidden><small class="field-note">لو حسابك اتسجل برقم هاتف، استرجاع كلمة السر بيتم عن طريق البريد اللي ربطته بحسابك. اكتبه هنا وهنبعتلك اللينك.</small><input id="fphoneMail" type="email" placeholder="البريد المربوط بحسابك" dir="ltr"><button class="gold-btn" data-act="sendReset" data-arg="fphoneMail">إرسال اللينك</button><small class="field-note">ما ربطتش بريد قبل كده؟ مفيش طريقة استرجاع ذاتية. كلم خدمة العملاء <a href="https://wa.me/201020189483" target="_blank" rel="noopener">واتساب</a> وهنساعدك.</small></div>'
-+'<button class="linkbtn" data-act="authTab" data-arg="login">رجوع لتسجيل الدخول</button></div></div>';return}
+if(recoveryMode){var at=document.getElementById('acctTitle');if(at)at.textContent='كلمة مرور جديدة';b.innerHTML='<div class="acct-card"><h3 class="acct-h">كلمة مرور جديدة</h3><p class="field-note" style="margin-bottom:12px">اكتب كلمة مرور جديدة لحسابك.</p><div class="authform"><input id="npass" type="password" placeholder="كلمة المرور الجديدة (٦ أحرف على الأقل)" dir="ltr"><button class="gold-btn" onclick="setNewPass()">حفظ كلمة المرور</button></div></div>';return}
+if(!session){b.innerHTML='<div class="acct-card acct-auth"><div class="authtabs"><button id="tabLogin" class="active" onclick="authTab(\'login\')">تسجيل الدخول</button><button id="tabSignup" onclick="authTab(\'signup\')">حساب جديد</button></div>'
++'<div id="authLogin" class="authform"><input id="lident" placeholder="البريد الإلكتروني أو رقم الهاتف" dir="ltr"><input id="lpass" type="password" placeholder="كلمة المرور" dir="ltr"><button class="linkbtn" onclick="authTab(\'forgot\')">نسيت كلمة السر؟</button><button class="gold-btn" onclick="signIn()">دخول</button></div>'
++'<div id="authSignup" class="authform" hidden><input id="sname" placeholder="الاسم بالكامل"><div class="idtoggle"><button type="button" id="idEmail" class="active" onclick="setIdMode(\'email\')">بالإيميل</button><button type="button" id="idPhone" onclick="setIdMode(\'phone\')">برقم الهاتف</button></div><input id="semail" type="email" placeholder="البريد الإلكتروني" dir="ltr"><input id="sphone" placeholder="رقم الهاتف (01xxxxxxxxx)" dir="ltr" inputmode="tel" hidden><input id="srec" type="email" placeholder="بريد لاسترجاع كلمة السر (اختياري)" dir="ltr" hidden><input id="spass" type="password" placeholder="كلمة المرور (٦ أحرف على الأقل)" dir="ltr"><button class="gold-btn" id="btnSignup" onclick="signUp()">إنشاء الحساب</button><small class="field-note">بياناتك بتتحفظ بأمان في قاعدة بيانات المتجر، وطلباتك ومفضلتك بتوصل لحسابك. لو سجلت برقم هاتف، اربط بريد إلكتروني من صفحة حسابك بعد التسجيل عشان تقدر تسترجع كلمة السر لو نسيتها.</small></div>'
++'<div id="authForgot" class="authform" hidden><div class="idtoggle"><button type="button" id="fpEmail" class="active" onclick="setFpMode(\'email\')">بالإيميل</button><button type="button" id="fpPhone" onclick="setFpMode(\'phone\')">برقم الهاتف</button></div>'
++'<div id="fpEmailBox" class="authform"><small class="field-note">اكتب بريدك وهنبعتلك لينك تعمل بيه كلمة سر جديدة.</small><input id="femail" type="email" placeholder="البريد الإلكتروني" dir="ltr"><button class="gold-btn" onclick="sendReset()">إرسال اللينك</button></div>'
++'<div id="fpPhoneBox" class="authform" hidden><small class="field-note">لو حسابك اتسجل برقم هاتف، استرجاع كلمة السر بيتم عن طريق البريد اللي ربطته بحسابك. اكتبه هنا وهنبعتلك اللينك.</small><input id="fphoneMail" type="email" placeholder="البريد المربوط بحسابك" dir="ltr"><button class="gold-btn" onclick="sendReset(\'fphoneMail\')">إرسال اللينك</button><small class="field-note">ما ربطتش بريد قبل كده؟ مفيش طريقة استرجاع ذاتية. كلم خدمة العملاء <a href="https://wa.me/201020189483" target="_blank" rel="noopener">واتساب</a> وهنساعدك.</small></div>'
++'<button class="linkbtn" onclick="authTab(\'login\')">رجوع لتسجيل الدخول</button></div></div>';return}
 var u=session.user,meta=u.user_metadata||{},name=meta.full_name||u.email||'عميل 5DER',email=u.email||'',ph=meta.phone||'';
 b.innerHTML='<div class="acct-grid"><section class="acct-main" id="acctMain"></section><aside class="acct-side"><div class="acct-side-head">حسابي</div>'
-+'<button class="acct-nav'+(acctSec==='profile'?' active':'')+'" data-act="acctGo" data-arg="profile">معلوماتي الشخصية</button>'
-+'<button class="acct-nav'+(acctSec==='orders'?' active':'')+'" data-act="acctGo" data-arg="orders">طلباتي</button>'
-+'<button class="acct-nav'+(acctSec==='addr'?' active':'')+'" data-act="acctGo" data-arg="addr">عنواني</button>'
-+'<button class="acct-nav'+(acctSec==='fav'?' active':'')+'" data-act="acctGo" data-arg="fav">المفضلة</button>'
-+'<button class="acct-nav acct-out" data-act="doSignOut">تسجيل الخروج</button></aside></div>';
++'<button class="acct-nav'+(acctSec==='profile'?' active':'')+'" onclick="acctGo(\'profile\')">معلوماتي الشخصية</button>'
++'<button class="acct-nav'+(acctSec==='orders'?' active':'')+'" onclick="acctGo(\'orders\')">طلباتي</button>'
++'<button class="acct-nav'+(acctSec==='addr'?' active':'')+'" onclick="acctGo(\'addr\')">عنواني</button>'
++'<button class="acct-nav'+(acctSec==='fav'?' active':'')+'" onclick="acctGo(\'fav\')">المفضلة</button>'
++'<button class="acct-nav acct-out" onclick="doSignOut()">تسجيل الخروج</button></aside></div>';
 var tt=document.getElementById('acctTitle');
 if(tt)tt.textContent=acctSec==='orders'?'طلباتي':(acctSec==='profile'?'معلوماتي الشخصية':(acctSec==='addr'?'عنواني':'المفضلة'));
 if(acctSec==='orders')renderAcctOrders();else if(acctSec==='profile')renderAcctProfile();else if(acctSec==='addr')renderAcctAddr();else renderAcctFav()}
@@ -689,11 +641,11 @@ async function renderAcctOrders(){var el=document.getElementById('acctMain');if(
 el.innerHTML='<div class="acct-card"><h3 class="acct-h">طلباتي</h3><p class="field-note" id="ordNote">بنحمّل طلباتك…</p><div id="ordTable"></div></div>';
 var rows=await loadMyOrders(),box=document.getElementById('ordTable'),note=document.getElementById('ordNote');
 if(!box||!note)return;
-if(!rows.length){note.innerHTML='مفيش طلبات مسجلة على الحساب ده لسه. أول ما تعمل طلب وانت مسجل دخول هتلاقيه هنا.<br><small>لو طلبت قبل كده من غير حساب، تقدر تتابع طلبك برقم الطلب ورقم الموبايل.</small><div style="margin-top:10px"><button class="ghost-btn" data-act="openTrack">تتبع طلب برقم الطلب</button></div>';return}
+if(!rows.length){note.innerHTML='مفيش طلبات مسجلة على الحساب ده لسه. أول ما تعمل طلب وانت مسجل دخول هتلاقيه هنا.<br><small>لو طلبت قبل كده من غير حساب، تقدر تتابع طلبك برقم الطلب ورقم الموبايل.</small><div style="margin-top:10px"><button class="ghost-btn" onclick="openTrack()">تتبع طلب برقم الطلب</button></div>';return}
 note.textContent='';
 box.innerHTML='<div class="ord-thead"><span>رقم الطلب</span><span>التاريخ</span><span>الحالة</span><span>الإجمالي</span><span>تفاصيل</span></div>'
 +rows.map(function(o){var num=String(o.order_number).replace(/^ORD-/,''),st=ordStatus(o.order_status),dt=String(o.created_at||'').slice(0,10);
-return '<div class="ord-row"><span class="ord-num" data-l="رقم الطلب">#'+esc(num)+'</span><span data-l="التاريخ" dir="ltr">'+esc(dt)+'</span><span data-l="الحالة"><span class="chip '+st[1]+'">'+st[0]+'</span></span><span data-l="الإجمالي">'+money(o.total)+'</span><span><button class="ord-view" data-act="openOrderDetails" data-arg="'+esc(num)+'">عرض التفاصيل</button></span></div>'}).join('')}
+return '<div class="ord-row"><span class="ord-num" data-l="رقم الطلب">#'+esc(num)+'</span><span data-l="التاريخ" dir="ltr">'+esc(dt)+'</span><span data-l="الحالة"><span class="chip '+st[1]+'">'+st[0]+'</span></span><span data-l="الإجمالي">'+money(o.total)+'</span><span><button class="ord-view" onclick="openOrderDetails(\''+esc(num)+'\')">عرض التفاصيل</button></span></div>'}).join('')}
 async function openOrderDetails(num){closeAllModals();var o=null;(myOrdersCache||[]).forEach(function(x){if(String(x.order_number).replace(/^ORD-/,'')===String(num))o=x});
 if(!o){toast('مش لاقيين الطلب ده');return}
 var body=document.getElementById('ordBody');if(!body)return;
@@ -704,7 +656,7 @@ body.innerHTML='<div class="od-head"><b dir="ltr">ORD-'+esc(num2)+'</b><span cla
 +'<div class="co-totals od-tot"><div><span>المجموع الفرعي</span><b>'+money(o.subtotal!=null?o.subtotal:o.total)+'</b></div>'+(o.shipping_fee!=null?'<div><span>الشحن</span><b>'+money(o.shipping_fee)+'</b></div>':'')+'<div class="co-grand"><span>الإجمالي</span><b>'+money(o.total)+'</b></div></div>'
 +'<div class="od-addr"><b>بيانات التوصيل</b><div>'+esc([o.customer_name,o.phone,o.governorate,o.city,o.address].filter(Boolean).join(' · '))+'</div>'+(o.notes?'<div class="od-note">'+esc(o.notes)+'</div>':'')+'</div>'
 +((online&&payLink(pay))?('<a class="ghost-btn pay-open" href="'+esc(payLink(pay))+'" target="_blank" rel="noopener">افتح لينك الدفع ('+payLabel(pay)+') ↗</a>'):'')
-+(online?('<button class="gold-btn wa-shot" data-act="sendTransferShot" data-arg="'+esc(num2)+'" data-arg2="'+Number(o.total||0)+'" data-arg3="'+esc(pay)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" style="width:17px;height:17px;vertical-align:-3px"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> بعت سكرين التحويل على واتساب</button>'):'');
++(online?('<button class="gold-btn wa-shot" onclick="sendTransferShot(\''+esc(num2)+'\','+Number(o.total||0)+',\''+esc(pay)+'\')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" style="width:17px;height:17px;vertical-align:-3px"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg> بعت سكرين التحويل على واتساب</button>'):'');
 document.getElementById('ordModal').classList.add('open');
 var box=document.getElementById('odItems');
 if(o.id&&myItemsCache.length){try{var its=myItemsCache.filter(function(it){return String(it.order_id)===String(o.id)});
@@ -716,8 +668,8 @@ var u=session.user,meta=u.user_metadata||{},name=meta.full_name||'عميل 5DER'
 var isPseudo=email.indexOf('p.')===0&&/@5derstore\.com$/.test(email);
 el.innerHTML='<div class="acct-card"><h3 class="acct-h">معلوماتي الشخصية</h3><div class="acct-head"><div class="avatar">'+esc(String(name).trim().charAt(0)||'5')+'</div><div><b>'+esc(name)+'</b><br><small dir="ltr">'+esc(isPseudo?(ph||email):email)+'</small></div></div>'
 +'<div class="acct-fields"><div><span>الاسم</span><b>'+esc(name)+'</b></div>'+(ph?'<div><span>رقم الهاتف</span><b dir="ltr">'+esc(ph)+'</b></div>':'')+'<div><span>البريد الإلكتروني</span><b dir="ltr">'+esc(isPseudo?'غير مربوط':email)+'</b></div></div>'
-+(isPseudo?'<div class="acct-box"><b class="acct-sub">ربط بريد لاسترجاع كلمة السر</b><small class="field-note">مهم: اربط بريدك عشان تقدر تسترجع كلمة السر لو نسيتها، مفيش طريقة تانية.</small><input id="nemail" type="email" placeholder="بريدك الإلكتروني" dir="ltr"><button class="gold-btn" data-act="linkEmail">إرسال لينك التأكيد</button></div>':'')
-+'<div class="acct-box"><b class="acct-sub">تغيير كلمة المرور</b><input id="chpass" type="password" placeholder="كلمة المرور الجديدة (٦ أحرف على الأقل)" dir="ltr"><button class="gold-btn" data-act="changePass">حفظ كلمة المرور</button></div></div>'}
++(isPseudo?'<div class="acct-box"><b class="acct-sub">ربط بريد لاسترجاع كلمة السر</b><small class="field-note">مهم: اربط بريدك عشان تقدر تسترجع كلمة السر لو نسيتها، مفيش طريقة تانية.</small><input id="nemail" type="email" placeholder="بريدك الإلكتروني" dir="ltr"><button class="gold-btn" onclick="linkEmail()">إرسال لينك التأكيد</button></div>':'')
++'<div class="acct-box"><b class="acct-sub">تغيير كلمة المرور</b><input id="chpass" type="password" placeholder="كلمة المرور الجديدة (٦ أحرف على الأقل)" dir="ltr"><button class="gold-btn" onclick="changePass()">حفظ كلمة المرور</button></div></div>'}
 async function renderAcctAddr(){var el=document.getElementById('acctMain');if(!el)return;
 el.innerHTML='<div class="acct-card"><h3 class="acct-h">عنواني</h3><p class="field-note">بنحمّل عناوينك…</p></div>';
 var rows=await loadMyOrders(),seen={},out=[];
@@ -728,7 +680,7 @@ el.innerHTML='<div class="acct-card"><h3 class="acct-h">عنواني</h3>'
 function renderAcctFav(){var el=document.getElementById('acctMain');if(!el)return;
 var list=products.filter(function(p){return favs.indexOf(p.id)>=0});
 el.innerHTML='<div class="acct-card"><h3 class="acct-h">المفضلة</h3>'
-+(list.length?list.map(function(p){return '<div class="fav-row">'+(p.primary_image?'<img src="'+esc(p.primary_image)+'" alt="">':'')+'<div class="ci-info"><b>'+esc(p.name_ar)+'</b><small>'+money(p.price)+'</small></div><button class="add-btn" data-act="addCart" data-arg="'+esc(p.id)+'">أضف للسلة</button></div>'}).join(''):'<p class="field-note">مفيش منتجات في المفضلة لسه.</p>')+'</div>'}
++(list.length?list.map(function(p){return '<div class="fav-row">'+(p.primary_image?'<img src="'+esc(p.primary_image)+'" alt="">':'')+'<div class="ci-info"><b>'+esc(p.name_ar)+'</b><small>'+money(p.price)+'</small></div><button class="add-btn" onclick="addCart(\''+p.id+'\')">أضف للسلة</button></div>'}).join(''):'<p class="field-note">مفيش منتجات في المفضلة لسه.</p>')+'</div>'}
 async function signUp(){if(!ensureDb()){dbDown();return}var name=gv('sname'),pass=document.getElementById('spass').value,email='',phone='',rec='';
 if(idMode==='email'){email=gv('semail');if(!isEmail(email)){toast('اكتب بريد إلكتروني صحيح');return}}
 else{phone=normalizePhone(gv('sphone'));if(!/^01[0-9]{9}$/.test(phone)){toast('اكتب رقم هاتف مصري صحيح (01xxxxxxxxx)');return}email=pseudoEmail(phone);rec=gv('srec');if(rec&&!isEmail(rec)){toast('اكتب بريد استرجاع صحيح أو سيبه فاضي');return}}
@@ -799,7 +751,7 @@ if(session&&ensureDb()){try{if(i>=0){await db.from('favorites').delete().eq('use
 toast(i>=0?'اتشالت من المفضلة':'اتضافت للمفضلة')}
 function openFavorites(){closeAllModals();renderFavs();document.getElementById('favModal').classList.add('open')}
 function renderFavs(){var el=document.getElementById('favItems');if(!el)return;var list=products.filter(function(p){return favs.includes(p.id)});
-el.innerHTML=list.length?list.map(function(p){return '<div class="fav-row">'+(p.primary_image?'<img src="'+esc(p.primary_image)+'" alt="">':'')+'<div class="ci-info"><b>'+esc(p.name_ar)+'</b><small>'+money(p.price)+'</small></div><button class="add-btn" data-act="addCart" data-arg="'+esc(p.id)+'">أضف للسلة</button><button class="close" data-act="toggleFav" data-arg="'+esc(p.id)+'">×</button></div>'}).join(''):'<p style="color:#6f6f6f;text-align:center;padding:20px">مفيش منتجات في المفضلة لسه. دوس على القلب في أي منتج وهتلاقيه هنا.</p>'}
+el.innerHTML=list.length?list.map(function(p){return '<div class="fav-row">'+(p.primary_image?'<img src="'+esc(p.primary_image)+'" alt="">':'')+'<div class="ci-info"><b>'+esc(p.name_ar)+'</b><small>'+money(p.price)+'</small></div><button class="add-btn" onclick="addCart(\''+p.id+'\')">أضف للسلة</button><button class="close" onclick="toggleFav(\''+p.id+'\')">×</button></div>'}).join(''):'<p style="color:#6f6f6f;text-align:center;padding:20px">مفيش منتجات في المفضلة لسه. دوس على القلب في أي منتج وهتلاقيه هنا.</p>'}
 async function submitOrder(){var name=gv('cname'),phone=normalizePhone(gv('cphone')),phone2=normalizePhone(gv('cphone2')),gov=gv('cgov'),city=gv('ccity'),address=gv('caddress'),notes=gv('cnotes'),msg=document.getElementById('orderMsg');
 if(!cart.length){toast('السلة فارغة');return}
 if(!coValid())return;
@@ -834,140 +786,6 @@ var hint=netErr?'مفيش اتصال بسيرفر الطلبات دلوقتي �
 if(msg)msg.innerHTML='<div class="notice" style="margin-top:12px">'+hint+'<br><a class="gold-btn" style="display:block;margin-top:8px;text-align:center" target="_blank" rel="noopener" href="https://wa.me/'+STORE_WA+'?text='+encodeURIComponent(lines.join('\n'))+'">إرسال الطلب واتساب</a><div style="margin-top:8px;font-size:11px;color:#8a8a8a">كود الخطأ: '+esc(netErr||err||'')+'</div></div>'}
 }
 (function(){try{var p=location.protocol;if(p!=='https:'&&p!=='http:'){var el=document.getElementById('orderMsg');if(el)el.innerHTML='<div class="notice" style="margin-top:10px;font-size:12px">إنت بتشوف نسخة محلية من الملف: تسجيل الطلب في النظام بيشتغل بعد رفع المتجر على دومين المتجر، ولو مش مرفوع استخدم زرار الواتساب اللي هيظهرلك.</div>'}}catch(e){}})();
-/* ===== v50: سجل الأكشنز + التفويض — بدل on*="..." عشان CSP من غير unsafe-inline =====
-   كل عنصر في الصفحة بيشيل data-act / data-chg / data-inp / data-key / data-sub
-   (ومعاها data-arg, data-arg2, data-arg3 للباراميترات) والملف ده بيربطها بالدوال هنا.
-   التفويض بيمشي من العنصر نفسه لفوق زي ما الـ inline handlers كانت بتشتغل بالظبط:
-   الأقرب الأول، ولو الأكشن عمل stopPropagation الأب مش بيتنفذ. */
-var ACTIONS={
- /* --- الهيدر والقائمة الجانبية --- */
- annClose:function(el){el.parentNode.style.display='none'},
- homeLink:function(el,ev,arg){ev.preventDefault();goHomeSection(arg)},
- catDropToggle:function(el,ev){toggleCatDrop(ev)},
- menuToggle:function(){document.getElementById('mmenu').classList.toggle('open')},
- menuClose:function(){document.getElementById('mmenu').classList.remove('open')},
- menuCloseHome:function(){document.getElementById('mmenu').classList.remove('open');goHomePage()},
- menuCloseCat:function(el,ev,arg){document.getElementById('mmenu').classList.remove('open');openCategory(arg)},
- menuCloseFav:function(){document.getElementById('mmenu').classList.remove('open');openFavorites()},
- menuCloseCart:function(){document.getElementById('mmenu').classList.remove('open');openCart()},
- menuCloseAccount:function(){document.getElementById('mmenu').classList.remove('open');openAccount()},
- menuCloseTrack:function(){document.getElementById('mmenu').classList.remove('open');openTrack()},
- menuCloseFooter:function(){document.getElementById('mmenu').classList.remove('open');document.getElementById('footer').scrollIntoView({behavior:'smooth'})},
- menuBackdrop:function(el,ev){if(ev.target===el)el.classList.remove('open')},
- scrollFooter:function(){document.getElementById('footer').scrollIntoView({behavior:'smooth'})},
- toggleTheme:function(){window.toggleTheme()},
- /* --- التصفح والأقسام --- */
- openCart:function(){openCart()},
- openAccount:function(){openAccount()},
- toggleMobileSearch:function(){toggleMobileSearch()},
- clearSearch:function(){clearSearch()},
- searchBackHome:function(){clearSearch();goHomePage()},
- scrollProducts:function(){scrollProducts()},
- scrollProductsKey:function(el,ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();scrollProducts()}},
- openCategory:function(el,ev,arg){openCategory(arg)},
- openCategoryKey:function(el,ev,arg){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openCategory(arg)}},
- setGender:function(el,ev,arg){setGender(arg)},
- goHomePage:function(){goHomePage()},
- goHomeSection:function(el,ev,arg){goHomeSection(arg)},
- closeCategory:function(){closeCategory()},
- toggleCatFilters:function(){toggleCatFilters()},
- applyCatPrice:function(){applyCatPrice()},
- clearCatFilters:function(){clearCatFilters()},
- catSort:function(el){catState.sort=el.value;catState.page=1;renderCategory()},
- catStock:function(el){catState.inStock=el.checked;catState.page=1;renderCategory()},
- catSale:function(el){catState.onSale=el.checked;catState.page=1;renderCategory()},
- catGo:function(el,ev,arg){catGo(Number(arg))},
- toggleCatBrand:function(el){toggleCatBrand(el)},
- /* --- المفضلة والسلة --- */
- openFavorites:function(){openFavorites()},
- toggleFav:function(el,ev,arg){toggleFav(arg)},
- wishToggle:function(el,ev,arg){ev.stopPropagation();toggleFav(arg,el)},
- addCart:function(el,ev,arg){addCart(arg)},
- addCartStop:function(el,ev,arg){ev.stopPropagation();addCart(arg)},
- outOfStock:function(el,ev){ev.stopPropagation();toast('المنتج ده خلص خلاص — مش متوفر حاليًا')},
- changeQty:function(el,ev,arg,arg2){changeQty(Number(arg),Number(arg2))},
- removeCartItem:function(el,ev,arg){removeCartItem(Number(arg))},
- /* --- صفحة المنتج --- */
- openProduct:function(el,ev,arg){openProduct(arg)},
- closeProduct:function(){closeProduct()},
- pdpToCategory:function(el,ev,arg){pdpToCategory(arg)},
- pdpImg:function(el,ev,arg){pdpImg(arg,el)},
- pdpVid:function(el,ev){pdpShowVideo(el)},
- pdpQty:function(el,ev,arg){pdpQty(Number(arg))},
- pdpColor:function(el,ev,arg){pdpColor(Number(arg),el)},
- pdpAdd:function(el,ev,arg){addCartQty(arg,pdpState.qty,pdpState.color)},
- pdpBuyNow:function(){pdpBuyNow()},
- pdpToggle:function(el,ev,arg){pdpToggle(arg)},
- /* --- الشيك أوت --- */
- openCheckout:function(){openCheckout()},
- closeCheckout:function(){closeCheckout()},
- coBackdrop:function(el,ev){if(ev.target===el)closeCheckout()},
- coBack:function(){coBack()},
- coNext:function(el,ev,arg){coNext(Number(arg))},
- coQty:function(el,ev,arg,arg2){coQty(Number(arg),Number(arg2))},
- coRemove:function(el,ev,arg){coRemove(Number(arg))},
- renderCoSummary:function(){renderCoSummary()},
- renderPayInfo:function(){renderPayInfo()},
- pickReceipt:function(el){pickReceipt(el)},
- clearReceipt:function(){clearReceipt(false)},
- copyHandle:function(el,ev,arg){copyHandle(arg)},
- submitOrder:function(){submitOrder()},
- sendTransferShot:function(el,ev,arg,arg2,arg3){sendTransferShot(arg,Number(arg2||0),arg3)},
- continueShopping:function(){closeCheckout();if(session)renderAccount()},
- openTrackPrefilled:function(){openTrackPrefilled()},
- /* --- تتبع الطلب --- */
- openTrack:function(){openTrack()},
- doTrack:function(){doTrack()},
- /* --- الحساب --- */
- closeAccount:function(){closeAccount()},
- acctGo:function(el,ev,arg){acctGo(arg)},
- openOrderDetails:function(el,ev,arg){openOrderDetails(arg)},
- doSignOut:function(){doSignOut()},
- authTab:function(el,ev,arg){authTab(arg)},
- signIn:function(){signIn()},
- signUp:function(){signUp()},
- setIdMode:function(el,ev,arg){setIdMode(arg)},
- setFpMode:function(el,ev,arg){setFpMode(arg)},
- sendReset:function(el,ev,arg){sendReset(arg)},
- setNewPass:function(){setNewPass()},
- linkEmail:function(){linkEmail()},
- changePass:function(){changePass()},
- /* --- نوافذ ومودالات --- */
- closeModal:function(el,ev,arg){closeModal(arg)},
- modalBackdrop:function(el,ev,arg){if(ev.target===el)closeModal(arg)},
- policyLink:function(el,ev,arg){ev.preventDefault();openPolicy(arg)},
- trackLink:function(el,ev){ev.preventDefault();openTrack()},
- /* --- البحث والنشرة --- */
- onSearchInput:function(){onSearchInput()},
- syncSearch:function(el){syncSearch(el)},
- searchEnter:function(el,ev){if(ev.key==='Enter'){ev.preventDefault();runSearch();el.blur()}},
- searchMEnter:function(el,ev){if(ev.key==='Enter'){ev.preventDefault();syncSearch(el);runSearch();el.blur()}},
- renderProducts:function(){renderProducts()},
- phoneInput:function(el){phoneInput(el)},
- newsletter:function(el,ev){ev.preventDefault();subscribeNewsletter()}
-};
-/* attribute الحدث → اسم الأكشن */
-var ACT_ATTRS={click:'data-act',change:'data-chg',input:'data-inp',keydown:'data-key',submit:'data-sub'};
-function actRun(ev,attr){
- var node=ev.target;
- if(node&&node.nodeType!==1)node=node.parentNode;
- while(node&&node.nodeType===1){
-  var name=node.getAttribute(attr);
-  if(name!=null){
-   var fn=ACTIONS[name];
-   if(fn)fn(node,ev,node.getAttribute('data-arg'),node.getAttribute('data-arg2'),node.getAttribute('data-arg3'));
-   else console.warn('Unknown action:',name);
-   if(ev.cancelBubble)return;
-  }
-  node=node.parentNode;
- }
-}
-(function bindActions(){
- Object.keys(ACT_ATTRS).forEach(function(type){
-  document.addEventListener(type,function(ev){actRun(ev,ACT_ATTRS[type])},false);
- });
-})();
-
 initVisuals();updateCart();initAuth();loadShipRates();loadSiteSettings();loadHeroSlides();loadSiteCategories();loadProducts().then(function(){backfillCartImages();updateCart();renderProducts();renderFavs()});
 
 ;
