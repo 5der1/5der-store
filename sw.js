@@ -2,7 +2,8 @@
    HTML / CSS / JS : network-first  -> أي نسخة جديدة تظهر فورًا
    الصور          : من الكاش فورًا + تحديث في الخلفية
    لو غيّرت أي صورة: غيّر رقم VERSION تحت وارفع الملف ده معاها */
-const VERSION = '5der-v1';
+const VERSION = '5der-v2';
+const ICON_CACHE = '5der-icons';
 const CACHE = '5der-' + VERSION;
 const CORE = ['./','./index.html','./styles.css','./app.js','./manifest.json',
   './icon-192.png','./icon-512.png',
@@ -18,7 +19,7 @@ self.addEventListener('install', function(e){
 
 self.addEventListener('activate', function(e){
   e.waitUntil(caches.keys().then(function(keys){
-    return Promise.all(keys.filter(function(k){return k!==CACHE}).map(function(k){return caches.delete(k)}));
+    return Promise.all(keys.filter(function(k){return k!==CACHE && k!==ICON_CACHE}).map(function(k){return caches.delete(k)}));
   }).then(function(){return self.clients.claim()}));
 });
 
@@ -29,6 +30,20 @@ self.addEventListener('fetch', function(e){
   if(req.method!=='GET') return;
   var url = new URL(req.url);
   if(url.origin !== self.location.origin) return;   // supabase / cdn: زي ما هي
+
+  // v56: أيقونة التثبيت من كاش 5der-icons اللي بيملاه app.js من شعار الأدمن
+  if(url.pathname==='/icon-192.png'||url.pathname==='/icon-512.png'||url.pathname==='/icon-maskable.png'){
+    e.respondWith(
+      caches.open(ICON_CACHE).then(function(c){
+        return c.match(url.pathname).then(function(hit){
+          return hit || fetch(req).catch(function(){ return caches.match(req) });
+        });
+      }).catch(function(){
+        return caches.match(req).then(function(r){ return r || fetch(req) });
+      })
+    );
+    return;
+  }
 
   // الصفحة نفسها: الشبكة الأول، والكاش بس لو مفيش نت
   if(isHtml(req)){

@@ -141,6 +141,66 @@ function applySiteSettings(){
  if(mx)mx.placeholder='إلى '+lab;
  var ct=document.getElementById('cartTotal');if(ct)ct.textContent=money(0);
  applyPaymentMethods(Array.isArray(sf.payment_methods)?sf.payment_methods:null);
+ syncAppIcons();
+}
+
+/* ===== v56: أيقونة التثبيت تتبع الشعار المختار في الأدمن =====
+   app.js يرسم شعار الأدمن بمقاسات 192 و512 و512-maskable، ويخزّنهم في كاش
+   اسمه 5der-icons، وsw.js بيقدّمهم مكان ملفات الأيقونة القديمة وقت التثبيت. */
+var APP_ICON_CACHE='5der-icons', APP_ICON_SRC='5der-icon-src', appIconBusy=false;
+function setAppIconLinks(url){
+ try{
+  ['icon','apple-touch-icon'].forEach(function(rel){
+   var el=document.head.querySelector('link[rel="'+rel+'"]');
+   if(!el){el=document.createElement('link');el.setAttribute('rel',rel);document.head.appendChild(el)}
+   if(el.getAttribute('href')!==url)el.setAttribute('href',url);
+  });
+ }catch(e){}
+}
+function appIconCanvas(img,size,pad){
+ var cv=document.createElement('canvas');cv.width=size;cv.height=size;
+ var ctx=cv.getContext('2d');
+ var w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+ var inner=Math.round(size*(pad||1));
+ var s=Math.max(inner/w,inner/h),dw=Math.round(w*s),dh=Math.round(h*s);
+ var bg='#080808';
+ try{
+  var probe=document.createElement('canvas');probe.width=probe.height=8;
+  var pc=probe.getContext('2d');pc.drawImage(img,0,0,8,8);
+  var px=pc.getImageData(0,0,1,1).data;
+  bg='rgb('+px[0]+','+px[1]+','+px[2]+')';
+ }catch(e){}
+ ctx.fillStyle=bg;ctx.fillRect(0,0,size,size);
+ ctx.imageSmoothingQuality='high';
+ ctx.drawImage(img,Math.round((size-dw)/2),Math.round((size-dh)/2),dw,dh);
+ return cv;
+}
+async function syncAppIcons(){
+ try{
+  var url=String(((SITE||{}).images||{}).app_icon||'').trim();
+  if(!url)return;
+  setAppIconLinks(url);
+  if(!('caches' in window)||appIconBusy)return;
+  var c=await caches.open(APP_ICON_CACHE);
+  var prev=await c.match(APP_ICON_SRC);
+  if(prev&&(await prev.text())===url)return;
+  appIconBusy=true;
+  var img=await new Promise(function(res,rej){
+   var i=new Image();i.crossOrigin='anonymous';
+   i.onload=function(){res(i)};i.onerror=function(){rej(new Error('icon load failed'))};
+   i.src=url;
+  });
+  var plan=[[192,1],[512,1],[512,0.72]];
+  for(var k=0;k<plan.length;k++){
+   var size=plan[k][0],pad=plan[k][1];
+   var name=pad===1?('/icon-'+size+'.png'):'/icon-maskable.png';
+   var blob=await new Promise(function(res){appIconCanvas(img,size,pad).toBlob(res,'image/png')});
+   if(!blob)continue;
+   await c.put(name,new Response(blob,{headers:{'Content-Type':'image/png','Cache-Control':'no-store'}}));
+  }
+  await c.put(APP_ICON_SRC,new Response(url));
+ }catch(e){console.warn('app icon sync:',e&&e.message)}
+ finally{appIconBusy=false}
 }
 function applyPaymentMethods(pm){
  if(!pm||!pm.length)pm=['cod','vodafone_cash','instapay'];
