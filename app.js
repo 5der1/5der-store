@@ -241,7 +241,7 @@ function clampCartToStock(){var changed=false;
 }
 function productCard(p,i){let image=p.primary_image||ASSETS['watch'+(i%4+1)];return `<article class="product" style="cursor:pointer" data-act="openProduct" data-arg="${esc(p.id)}"><div class="product-image"><img src="${esc(image)}" alt="${esc(p.name_ar)}" loading="lazy"><button class="wish${favs.includes(p.id)?' active':''}" aria-label="أضف للمفضلة" data-act="wishToggle" data-arg="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 8.7c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8.8 2.7z"/></svg></button>${p.compare_at_price&&p.compare_at_price>p.price?`<span class="discount">خصم ${Math.round((1-p.price/p.compare_at_price)*100)}%</span>`:''}</div><div class="product-info"><h3>${esc(p.name_ar)}</h3>${stockBadgeHtml(p)}<div class="price">${money(p.price)} ${p.compare_at_price&&p.compare_at_price>p.price?`<span class="old-price">${money(p.compare_at_price)}</span>`:''}</div>${addBtnHtml(p)}</div></article>`}
 /* v53: أقسام الرئيسية اللي بتتخفي مع صفحات القسم/المنتج */
-var HOME_SECTIONS=['hero','categories','products','closing','about','guide','faq'];
+var HOME_SECTIONS=['hero','categories','products','closing'];
 var catState={gender:'all',catId:null,minP:null,maxP:null,brands:[],inStock:false,onSale:false,sort:'new',page:1};
 var CATPAGE=12;
 var CATMETA={men:{t:'ساعات رجالية',s:'تصاميم عصرية تناسب ذوقك',img:'men'},women:{t:'ساعات حريمي',s:'أناقة في كل تفاصيلك',img:'women'},couple:{t:'ساعات كابلز',s:'ساعات متناسقة للأزواج',img:'couple'},'smart-watch':{t:'Smart Watch',s:'أحدث الساعات الذكية',img:'smartb'},all:{t:'كل المنتجات',s:'تشكيلة 5DER الكاملة',img:'hero'}};
@@ -250,7 +250,7 @@ function openCategory(g){catState={gender:g,minP:null,maxP:null,brands:[],inStoc
 document.getElementById('pdpView').hidden=true;var sv0=document.getElementById('searchView');if(sv0)sv0.hidden=true;pdpState.id=null;try{history.replaceState(null,' ',location.pathname)}catch(e){}
 HOME_SECTIONS.forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
-document.getElementById('catView').hidden=false;
+document.getElementById('catView').hidden=false;setInfoViews(true);
 var m=CATMETA[g]||CATMETA.all;
 document.getElementById('catCrumb').textContent=m.t;document.getElementById('catTitle').textContent=m.t;document.getElementById('catSub').textContent=m.s;
 document.getElementById('catBanner').style.backgroundImage='linear-gradient(90deg,#000b,#0007),url("'+ASSETS[m.img]+'")';
@@ -259,8 +259,12 @@ document.getElementById('cfMin').value='';document.getElementById('cfMax').value
 document.getElementById('cfStock').checked=false;document.getElementById('cfSale').checked=false;
 document.getElementById('catFilters').classList.remove('open');
 renderCatBrands();renderCategory();window.scrollTo({top:0,behavior:'smooth'})}
-function showHomeView(){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;try{history.replaceState(null,' ',location.pathname)}catch(e){}pdpState.id=null;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});var bf=document.querySelector('.benefits');if(bf)bf.hidden=false}
+function showHomeView(){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;try{history.replaceState(null,' ',location.pathname)}catch(e){}pdpState.id=null;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});var bf=document.querySelector('.benefits');if(bf)bf.hidden=false;setInfoViews(true)}
 function goHomePage(){showHomeView();window.scrollTo({top:0,behavior:'smooth'})}
+/* v55: صفحتين «من نحن» و«أسئلة شائعة» — بيخفوا من الرئيسية وبيتعرضوا كصفحات لوحدهم */
+function setInfoViews(hide){['aboutView','faqView'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=hide})}
+function showInfoView(which){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=true});var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;var av=document.getElementById('aboutView'),fv=document.getElementById('faqView');if(av)av.hidden=(which!=='about');if(fv)fv.hidden=(which!=='faq');try{history.replaceState(null,' ',location.pathname)}catch(e){}window.scrollTo({top:0,behavior:'smooth'})}
+
 function goHomeSection(id){showHomeView();var t=document.getElementById(id);setTimeout(function(){if(t)t.scrollIntoView({behavior:'smooth'})},60)}
 function closeCategory(){var cv=document.getElementById('catView');if(cv)cv.hidden=true;
 HOME_SECTIONS.forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=false});
@@ -301,7 +305,7 @@ pdpState={id:id,qty:1,color:''};
 HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=true});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
 document.getElementById('catView').hidden=true;
-document.getElementById('pdpView').hidden=false;
+document.getElementById('pdpView').hidden=false;setInfoViews(true);
 if(location.hash!=='#p-'+id){try{history.replaceState(null,'','#p-'+id)}catch(e){location.hash='p-'+id}}
 renderProduct(p);window.scrollTo({top:0,behavior:'smooth'})}
 function closeProduct(){document.getElementById('pdpView').hidden=true;
@@ -535,7 +539,7 @@ function showSearchView(q){var sv=document.getElementById('searchView');if(!sv)r
 document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;
 HOME_SECTIONS.forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
-sv.hidden=false;
+sv.hidden=false;setInfoViews(true);
 document.getElementById('searchTerm').textContent=q;
 var list=searchMatches(q),grid=document.getElementById('searchGrid'),cnt=document.getElementById('searchCount');
 if(!list.length){cnt.textContent='';grid.innerHTML='<div class="search-empty"><b>مفيش نتائج لـ «'+esc(q)+'»</b><span class="field-note">جرّب كلمة تانية، أو كلّمنا واتساب ونساعدك تلاقي اللي بتدور عليه.</span><a class="gold-btn" target="_blank" rel="noopener" href="https://wa.me/'+STORE_WA+'?text='+encodeURIComponent('بسأل عن: '+q)+'">اسأل على واتساب</a></div>';return}
@@ -812,6 +816,8 @@ var ACTIONS={
  menuCloseAccount:function(){document.getElementById('mmenu').classList.remove('open');openAccount()},
  menuCloseTrack:function(){document.getElementById('mmenu').classList.remove('open');openTrack()},
  menuCloseFooter:function(){document.getElementById('mmenu').classList.remove('open');document.getElementById('footer').scrollIntoView({behavior:'smooth'})},
+ menuCloseAbout:function(){document.getElementById('mmenu').classList.remove('open');showInfoView('about')},
+ menuCloseFaq:function(){document.getElementById('mmenu').classList.remove('open');showInfoView('faq')},
  menuBackdrop:function(el,ev){if(ev.target===el)el.classList.remove('open')},
  scrollFooter:function(){document.getElementById('footer').scrollIntoView({behavior:'smooth'})},
  toggleTheme:function(){window.toggleTheme()},
@@ -827,6 +833,8 @@ var ACTIONS={
  openCategoryKey:function(el,ev,arg){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openCategory(arg)}},
  setGender:function(el,ev,arg){setGender(arg)},
  goHomePage:function(){goHomePage()},
+ openAbout:function(el,ev){if(ev&&ev.preventDefault)ev.preventDefault();showInfoView('about')},
+ openFaq:function(el,ev){if(ev&&ev.preventDefault)ev.preventDefault();showInfoView('faq')},
  goHomeSection:function(el,ev,arg){goHomeSection(arg)},
  closeCategory:function(){closeCategory()},
  toggleCatFilters:function(){toggleCatFilters()},

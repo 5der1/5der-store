@@ -504,3 +504,10 @@ html[data-theme=dark] .info-card,html[data-theme=dark] .tips li{background:#1717
  .faq-q{font-size:15px;padding:14px 2px}
  .faq-a{font-size:13.5px;line-height:1.95;padding:0 2px 14px}
 }
+
+/* ===== v55: صفحتي «من نحن» و«أسئلة شائعة» + أيقونة واتساب ===== */
+.infoview{padding-bottom:26px}
+a.wa-ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#25d366;color:#fff;text-decoration:none;vertical-align:-5px;margin:0 3px;font-weight:400;line-height:1}
+a.wa-ic svg{width:14px;height:14px;display:block;fill:currentColor}
+a.wa-ic:hover{background:#1fb457;filter:none;color:#fff}
+@media(max-width:850px){a.wa-ic{width:21px;height:21px;vertical-align:-4px}a.wa-ic svg{width:13px;height:13px}}
