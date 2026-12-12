@@ -240,13 +240,15 @@ function clampCartToStock(){var changed=false;
  if(changed){cart=cart.filter(function(x){return Number(x.qty)>0});saveCart();try{updateCart()}catch(e){}toast('عدّلنا الكميات في سلتك حسب المتوفر')}
 }
 function productCard(p,i){let image=p.primary_image||ASSETS['watch'+(i%4+1)];return `<article class="product" style="cursor:pointer" data-act="openProduct" data-arg="${esc(p.id)}"><div class="product-image"><img src="${esc(image)}" alt="${esc(p.name_ar)}" loading="lazy"><button class="wish${favs.includes(p.id)?' active':''}" aria-label="أضف للمفضلة" data-act="wishToggle" data-arg="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 8.7c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8.8 2.7z"/></svg></button>${p.compare_at_price&&p.compare_at_price>p.price?`<span class="discount">خصم ${Math.round((1-p.price/p.compare_at_price)*100)}%</span>`:''}</div><div class="product-info"><h3>${esc(p.name_ar)}</h3>${stockBadgeHtml(p)}<div class="price">${money(p.price)} ${p.compare_at_price&&p.compare_at_price>p.price?`<span class="old-price">${money(p.compare_at_price)}</span>`:''}</div>${addBtnHtml(p)}</div></article>`}
+/* v53: أقسام الرئيسية اللي بتتخفي مع صفحات القسم/المنتج */
+var HOME_SECTIONS=['hero','categories','products','closing','about','guide','faq'];
 var catState={gender:'all',catId:null,minP:null,maxP:null,brands:[],inStock:false,onSale:false,sort:'new',page:1};
 var CATPAGE=12;
 var CATMETA={men:{t:'ساعات رجالية',s:'تصاميم عصرية تناسب ذوقك',img:'men'},women:{t:'ساعات حريمي',s:'أناقة في كل تفاصيلك',img:'women'},couple:{t:'ساعات كابلز',s:'ساعات متناسقة للأزواج',img:'couple'},'smart-watch':{t:'Smart Watch',s:'أحدث الساعات الذكية',img:'smartb'},all:{t:'كل المنتجات',s:'تشكيلة 5DER الكاملة',img:'hero'}};
 function openCategory(g){catState={gender:g,minP:null,maxP:null,brands:[],inStock:false,onSale:false,sort:'new',page:1};
  if(g==='smart-watch'){var _sw=null;(SITE_CATS||[]).forEach(function(c){if(c&&c.slug==='smart-watch')_sw=c});if(_sw&&_sw.id)catState.catId=_sw.id}
 document.getElementById('pdpView').hidden=true;var sv0=document.getElementById('searchView');if(sv0)sv0.hidden=true;pdpState.id=null;try{history.replaceState(null,' ',location.pathname)}catch(e){}
-['hero','categories','products','closing'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
+HOME_SECTIONS.forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
 document.getElementById('catView').hidden=false;
 var m=CATMETA[g]||CATMETA.all;
@@ -257,11 +259,11 @@ document.getElementById('cfMin').value='';document.getElementById('cfMax').value
 document.getElementById('cfStock').checked=false;document.getElementById('cfSale').checked=false;
 document.getElementById('catFilters').classList.remove('open');
 renderCatBrands();renderCategory();window.scrollTo({top:0,behavior:'smooth'})}
-function showHomeView(){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;try{history.replaceState(null,' ',location.pathname)}catch(e){}pdpState.id=null;['hero','categories','products','closing'].forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});var bf=document.querySelector('.benefits');if(bf)bf.hidden=false}
+function showHomeView(){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;try{history.replaceState(null,' ',location.pathname)}catch(e){}pdpState.id=null;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});var bf=document.querySelector('.benefits');if(bf)bf.hidden=false}
 function goHomePage(){showHomeView();window.scrollTo({top:0,behavior:'smooth'})}
 function goHomeSection(id){showHomeView();var t=document.getElementById(id);setTimeout(function(){if(t)t.scrollIntoView({behavior:'smooth'})},60)}
 function closeCategory(){var cv=document.getElementById('catView');if(cv)cv.hidden=true;
-['hero','categories','products','closing'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=false});
+HOME_SECTIONS.forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=false});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=false}
 function toggleCatFilters(){document.getElementById('catFilters').classList.toggle('open')}
 function applyCatPrice(){var mn=parseFloat(document.getElementById('cfMin').value),mx=parseFloat(document.getElementById('cfMax').value);
@@ -296,7 +298,7 @@ var GLABEL={men:'رجالي',women:'حريمي',couple:'كابلز','smart-watch
 function openProduct(id){var p=products.find(function(x){return x.id===id});if(!p)return;
 if(pdpState.id===id&&!document.getElementById('pdpView').hidden)return;
 pdpState={id:id,qty:1,color:''};
-['hero','categories','products','closing'].forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=true});
+HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=true});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
 document.getElementById('catView').hidden=true;
 document.getElementById('pdpView').hidden=false;
@@ -304,7 +306,7 @@ if(location.hash!=='#p-'+id){try{history.replaceState(null,'','#p-'+id)}catch(e)
 renderProduct(p);window.scrollTo({top:0,behavior:'smooth'})}
 function closeProduct(){document.getElementById('pdpView').hidden=true;
 try{history.replaceState(null,' ',location.pathname)}catch(e){}
-['hero','categories','products','closing'].forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});
+HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=false}
 function pdpToCategory(g){document.getElementById('pdpView').hidden=true;
 try{history.replaceState(null,' ',location.pathname)}catch(e){}
@@ -531,7 +533,7 @@ if(v.length<2){if(v.length===0)clearSearch();return}
 showSearchView(v)}
 function showSearchView(q){var sv=document.getElementById('searchView');if(!sv)return;
 document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;
-['hero','categories','products','closing'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
+HOME_SECTIONS.forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
 sv.hidden=false;
 document.getElementById('searchTerm').textContent=q;
@@ -900,7 +902,12 @@ var ACTIONS={
  searchMEnter:function(el,ev){if(ev.key==='Enter'){ev.preventDefault();syncSearch(el);runSearch();el.blur()}},
  renderProducts:function(){renderProducts()},
  phoneInput:function(el){phoneInput(el)},
- newsletter:function(el,ev){ev.preventDefault();subscribeNewsletter()}
+ newsletter:function(el,ev){ev.preventDefault();subscribeNewsletter()},
+ /* v53: فتح وقفل سؤال في قسم الأسئلة الشائعة */
+ faqToggle:function(el){var id=el.getAttribute('aria-controls'),p=id?document.getElementById(id):null;if(!p)return;
+  var open=el.getAttribute('aria-expanded')==='true';
+  el.setAttribute('aria-expanded',open?'false':'true');p.hidden=open;
+  var it=el.closest?el.closest('.faq-item'):null;if(it)it.classList.toggle('open',!open)}
 };
 /* attribute الحدث → اسم الأكشن */
 var ACT_ATTRS={click:'data-act',change:'data-chg',input:'data-inp',keydown:'data-key',submit:'data-sub'};

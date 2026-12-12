@@ -465,3 +465,42 @@ html[data-theme=dark] #checkoutModal .copage-body{background:#171717;border:1px 
 .pdp-vthumb svg{width:26px;height:26px;display:block}
 .pdp-vthumb.active{border-color:#d7a65e}
 html[data-theme=dark] .pdp-vthumb{background:#1d1d1d;border-color:#333}
+
+/* ===== v53: أقسام محتوى الرئيسية (عن المتجر / إزاي تختار ساعتك / أسئلة شائعة) ===== */
+.info{scroll-margin-top:90px}
+.seo-block{max-width:940px;margin:0 auto}
+.info-lead{text-align:center;font-size:14px;line-height:2;color:var(--muted);margin:0 0 18px}
+.info-outro{text-align:center;font-size:14px;line-height:2;color:var(--muted);margin:16px 0 0}
+.info-outro a{color:#b88746;font-weight:700;text-decoration:underline}
+.info-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 3px 14px #00000008}
+.info-card p{margin:0 0 12px;font-size:15px;line-height:2.1;color:var(--ink)}
+.info-card p:last-child{margin-bottom:0}
+.info-card a{color:#b88746;font-weight:700;text-decoration:underline}
+.tips{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tips li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
+.tip-num{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#f5cc83,#cb9147);color:#100d08;font-weight:800;font-size:14px;display:grid;place-items:center;flex:none}
+.tips h3{margin:3px 0 7px;font-size:16px;color:var(--ink)}
+.tips p{margin:0;font-size:14px;line-height:2;color:var(--muted)}
+.faq{border-top:1px solid var(--line)}
+.faq-item{border-bottom:1px solid var(--line)}
+.faq-h{margin:0;font-size:16px}
+.faq-q{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;background:none;border:0;padding:16px 4px;text-align:right;font-family:inherit;font-size:16px;font-weight:700;color:var(--ink)}
+.faq-q:hover{color:#b88746}
+.faq-ic{width:11px;height:11px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s;flex:none;margin-inline-end:6px}
+.faq-item.open .faq-ic{transform:rotate(-135deg)}
+.faq-a{padding:0 4px 16px;font-size:14.5px;line-height:2;color:var(--muted)}
+.faq-a p{margin:0 0 10px}
+.faq-a p:last-child{margin-bottom:0}
+html[data-theme=dark] .info-card,html[data-theme=dark] .tips li{background:#171717;border-color:#2a2724}
+@media(max-width:850px){
+ .info{padding:0 12px}
+ .info-card{padding:16px 16px;border-radius:12px}
+ .info-card p{font-size:14px;line-height:2}
+ .tips{grid-template-columns:1fr;gap:10px}
+ .tips li{padding:14px 14px}
+ .tips h3{font-size:15px}
+ .tips p{font-size:13.5px;line-height:1.95}
+ .info-lead,.info-outro{font-size:13px;line-height:1.95}
+ .faq-q{font-size:15px;padding:14px 2px}
+ .faq-a{font-size:13.5px;line-height:1.95;padding:0 2px 14px}
+}
