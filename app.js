@@ -31,7 +31,7 @@ async function loadHeroSlides(){
  try{
   if(!window.supabase)return;
   db=db||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  var r=await db.from('hero_slides').select('id,position,image_url,title,subtitle,cta_label,cta_href,is_active').eq('is_active',true).order('position',{ascending:true});
+  var r=await db.from('hero_slides').select('id,position,image_url,video_url,title,subtitle,cta_label,cta_href,is_active').eq('is_active',true).order('position',{ascending:true});
   if(r.error)throw r.error;
   var rows=(r.data||[]).filter(function(x){return x&&String(x.image_url||'').trim()});
   if(!rows.length)return;
@@ -56,9 +56,26 @@ function buildHero(){
  }
  var track=document.createElement('div');track.className='hero-slides';
  track.innerHTML=HERO.slides.map(function(s,i){
-  return '<div class="hslide'+(i===0?' on':'')+'" style="background-image:url(&quot;'+esc(String(s.image_url||'').trim())+'&quot;)"></div>';
+  var im=String(s.image_url||'').trim(),vd=String(s.video_url||'').trim();
+  if(!vd)return '<div class="hslide'+(i===0?' on':'')+'" style="background-image:url(&quot;'+esc(im)+'&quot;)"></div>';
+  /* v50: الشريحة فيها فيديو — الصورة تفضل خلفه، والفيديو يظهر كامل من غير قص،
+     وحواليه نسخة مموّهة من نفس الصورة عشان البانر يفضل مليان */
+  return '<div class="hslide'+(i===0?' on':'')+' hvid" style="background-image:url(&quot;'+esc(im)+'&quot;)">'+
+   '<div class="hv-bg" style="position:absolute;inset:-10%;background-image:inherit;background-size:cover;background-position:center;filter:blur(26px) brightness(.62);z-index:0"></div>'+
+   '<video class="hvid" muted playsinline loop disableRemotePlayback preload="'+(i===0?'auto':'none')+'" poster="'+esc(im)+'" data-src="'+esc(vd)+'" style="object-fit:contain;z-index:1"></video>'+
+   '<div class="hv-scrim" style="position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,#00000040,#0000000d 38%,#00000040)"></div>'+
+  '</div>';
  }).join('');
  el.insertBefore(track,el.firstChild);
+ /* لو الفيديو مش موجود أو مقدرش يتحمّل: نشيله، والصورة اللي وراه هي اللي تفضل */
+ track.querySelectorAll('video.hvid').forEach(function(v){
+  v.addEventListener('error',function(){
+   var l=v.parentNode; if(!l)return;
+   var rm=l.querySelectorAll('.hv-bg,.hv-scrim,video.hvid');
+   for(var q=0;q<rm.length;q++){try{rm[q].parentNode.removeChild(rm[q])}catch(e){}}
+   try{l.classList.remove('hvid')}catch(e){}
+  },{once:true});
+ });
  if(b0){b0.onclick=function(ev){ev.stopPropagation();heroCta()}}
  el.addEventListener('touchstart',function(ev){HERO.tx=(ev.touches&&ev.touches[0])?ev.touches[0].clientX:null;heroPause()},{passive:true});
  el.addEventListener('touchend',function(ev){
@@ -73,7 +90,10 @@ function buildHero(){
   if(ev.key==='ArrowLeft'){heroShow(HERO.idx+1);heroRestart()}
   if(ev.key==='ArrowRight'){heroShow(HERO.idx-1);heroRestart()}
  });
- document.addEventListener('visibilitychange',function(){document.hidden?heroPause():heroStart()});
+ document.addEventListener('visibilitychange',function(){
+  if(document.hidden){heroPause();heroVidStopAll()}
+  else{heroStart();heroVidPlay(HERO.idx)}
+ });
  heroShow(0);heroStart();
 }
 function heroCta(){
@@ -94,6 +114,7 @@ function heroShow(i){
  var s=HERO.slides[HERO.idx]||{};
  var layers=el.querySelectorAll('.hero-slides .hslide'),k;
  for(k=0;k<layers.length;k++)layers[k].classList.toggle('on',k===HERO.idx);
+ heroVidPlay(HERO.idx);
  var dots=el.querySelectorAll('.hero-dots i');
  for(k=0;k<dots.length;k++)dots[k].classList.toggle('on',k===HERO.idx);
  var box=el.querySelector('.hero-content');
@@ -105,6 +126,22 @@ function heroShow(i){
   if(b){var lab=String(s.cta_label||'').trim()||HERO.dBtn;b.textContent=lab}
   if(box)box.classList.remove('swap');
  },180);
+}
+/* v50: تشغيل فيديو الشريحة الظاهرة بس، ووقف الباقي */
+function heroVidPlay(i){
+ var layers=document.querySelectorAll('#hero .hero-slides .hslide'),k;
+ for(k=0;k<layers.length;k++){
+  var v=layers[k].querySelector('video.hvid'); if(!v)continue;
+  if(k===i){
+   var src=v.getAttribute('data-src');
+   if(src&&v.getAttribute('src')!==src)v.setAttribute('src',src);
+   try{var pr=v.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}
+  }else{try{v.pause()}catch(e){}}
+ }
+}
+function heroVidStopAll(){
+ var vs=document.querySelectorAll('#hero .hero-slides video.hvid'),k;
+ for(k=0;k<vs.length;k++){try{vs[k].pause()}catch(e){}}
 }
 function heroStop(){if(HERO.timer){clearInterval(HERO.timer);HERO.timer=null}}
 function heroPause(){heroStop()}
