@@ -377,7 +377,8 @@ try{history.replaceState(null,' ',location.pathname)}catch(e){}
 pdpState.id=null;openCategory(g)}
 function checkProductHash(){var m=(location.hash||'').match(/^#p-(.+)$/);if(m&&products.length)openProduct(m[1])}
 window.addEventListener('hashchange',checkProductHash);
-function pdpImg(src,el){document.getElementById('pdpMainImg').src=src;document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)})}
+function pdpImg(src,el){var im=document.getElementById('pdpMainImg'),vd=document.getElementById('pdpMainVid');if(vd){try{vd.pause()}catch(e){}vd.style.display='none'}if(im){im.style.display='';im.src=src}document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)})}
+function pdpVid(src,el){var im=document.getElementById('pdpMainImg'),vd=document.getElementById('pdpMainVid');if(!vd)return;if(!vd.getAttribute('src')&&src)vd.setAttribute('src',src);if(im)im.style.display='none';vd.style.display='block';try{var pr=vd.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)})}
 function pdpQty(n){var p=products.find(function(x){return x.id===pdpState.id});if(!p)return;
 var max=Number(p.stock_quantity)>0?Number(p.stock_quantity):99;
 pdpState.qty=Math.min(max,Math.max(1,pdpState.qty+n));document.getElementById('pdpQtyVal').textContent=pdpState.qty}
@@ -407,7 +408,7 @@ return '<section class="pdp-related"><h2>منتجات مقترحة</h2><div clas
 +pick.map(function(x){var img=(x.images&&x.images.length?x.images[0]:(x.primary_image||ASSETS.watch1));
 return '<div class="pdp-rel-card" data-act="openProduct" data-arg="'+esc(x.id)+'"><img src="'+esc(img)+'" alt="'+esc(x.name_ar)+'" loading="lazy"><b>'+esc(x.name_ar)+'</b><small>'+money(x.price)+'</small></div>'}).join('')
 +'</div></section>'}
-function renderProduct(p){var imgs=(p.images&&p.images.length?p.images:(p.primary_image?[p.primary_image]:[ASSETS.watch1]));
+function renderProduct(p){var imgs=(p.images&&p.images.length?p.images:(p.primary_image?[p.primary_image]:[ASSETS.watch1]));var vid=String(p.video_url||'').trim();
 var inStock=Number(p.stock_quantity)>0;
 var g=['men','women','couple','smart-watch'].indexOf(p.gender)>=0?p.gender:'all';
 var share=location.origin+location.pathname+'#p-'+p.id;
@@ -416,8 +417,9 @@ if(p.brand)specs.unshift(['الماركة',p.brand]);
 if(p.sku)specs.push(['رقم الموديل',p.sku]);
 var html='<button class="back-home" data-act="goHomePage" aria-label="رجوع للصفحة الرئيسية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>رجوع للرئيسية</button><nav class="crumbs pdp-crumbs"><a data-act="closeProduct">الرئيسية</a> ‹ <a data-act="pdpToCategory" data-arg="'+g+'">'+esc(CATMETA[g].t)+'</a> ‹ <b>'+esc(p.name_ar)+'</b></nav>'
 +'<div class="pdp-body"><div class="pdp-gallery"><div class="pdp-main"><img id="pdpMainImg" src="'+esc(imgs[0])+'" alt="'+esc(p.name_ar)+'">'
++(vid?'<video id="pdpMainVid" controls playsinline preload="none" poster="'+esc(imgs[0])+'" style="display:none"></video>':'')
 +(p.compare_at_price&&p.compare_at_price>p.price?'<span class="discount pdp-badge">خصم '+Math.round((1-p.price/p.compare_at_price)*100)+'%</span>':'')+'</div>'
-+(imgs.length>1?'<div class="pdp-thumbs">'+imgs.map(function(u,i){return '<img class="pdp-thumb'+(i===0?' active':'')+'" src="'+esc(u)+'" alt="" data-act="pdpImg" data-arg="'+esc(u)+'">'}).join('')+'</div>':'')+'</div>'
++((imgs.length>1||vid)?'<div class="pdp-thumbs">'+imgs.map(function(u,i){return '<img class="pdp-thumb'+(i===0?' active':'')+'" src="'+esc(u)+'" alt="" data-act="pdpImg" data-arg="'+esc(u)+'">'}).join('')+(vid?'<button type="button" class="pdp-thumb pdp-vthumb" data-act="pdpVid" data-arg="'+esc(vid)+'" aria-label="فيديو المنتج" style="position:relative;padding:0;overflow:hidden"><img src="'+esc(imgs[0])+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:8px;display:block"><span style="position:absolute;inset:0;display:grid;place-items:center"><span style="width:30px;height:30px;border-radius:50%;background:#000000b8;color:#f2c77f;display:grid;place-items:center;font-size:13px;line-height:1">▶</span></span></button>':'')+'</div>':'')+'</div>'
 +'<div class="pdp-info"><h1 class="pdp-title">'+esc(p.name_ar)+'</h1>'
 +'<div class="pdp-price"><b>'+money(p.price)+'</b>'+(p.compare_at_price&&p.compare_at_price>p.price?'<span class="old-price">'+money(p.compare_at_price)+'</span>':'')+'</div>'
 +pdpColorBox(p)
@@ -440,7 +442,7 @@ document.getElementById('pdpBody').innerHTML=html}
 function featOrder(p){var n=p&&p.featured_order;if(n===null||n===undefined||n==='')return 1e9;n=Number(n);return isNaN(n)?1e9:n}
 function featuredPicks(){var f=products.filter(p=>p.is_featured===true);if(!f.length)return null;return f.slice().sort((a,b)=>featOrder(a)-featOrder(b))}
 function renderProducts(){var picks=featuredPicks(),src=picks||products;let list=src.filter(p=>(gender==='all'||p.gender===gender||p.gender==='unisex'));let sort=document.getElementById('sort')?.value||'new';if(sort==='low')list.sort((a,b)=>a.price-b.price);if(sort==='high')list.sort((a,b)=>b.price-a.price);let grid=document.getElementById('productGrid');if(!list.length){grid.innerHTML=picks?'<div class="empty">مفيش منتجات في القسم ده حاليًا.</div>':'<div class="empty">مساحة جاهزة لمنتجاتك الأصلية ✨<br><small>أضف المنتجات والصور والأسعار من قاعدة بيانات المتجر الجديدة، وستظهر هنا تلقائيًا.</small></div>';return}grid.innerHTML=list.map((p,i)=>productCard(p,i)).join('')}
-var PROD_COLS='id,category_id,name_ar,name_en,description_ar,sku,price,compare_at_price,gender,stock_quantity,brand,colors';
+var PROD_COLS='id,category_id,name_ar,name_en,description_ar,sku,price,compare_at_price,gender,stock_quantity,brand,colors,video_url';
 function productsQuery(extra){return db.from('products').select(PROD_COLS+(extra?','+extra:'')).eq('is_active',true).order('created_at',{ascending:false})}
 async function fetchActiveProducts(){var r=await productsQuery('is_featured,featured_order');if(r&&r.error)r=await productsQuery('');return r}
 async function loadProducts(){try{if(!window.supabase)return;db=db||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);let _rs=await Promise.all([fetchActiveProducts(),db.from('product_images').select('product_id,image_url,is_primary,sort_order').order('sort_order')]),data=_rs[0].data,error=_rs[0].error;if(error)throw error;let imgs=(_rs[1]&&_rs[1].data)||[];products=(data||[]).map(p=>({...p,images:imgs.filter(i=>i.product_id===p.id).map(i=>i.image_url),primary_image:imgs.find(i=>i.product_id===p.id&&i.is_primary)?.image_url||imgs.find(i=>i.product_id===p.id)?.image_url||''}));renderProducts();try{clampCartToStock()}catch(e){}checkProductHash()}catch(e){console.warn('Product sync pending:',e.message);document.getElementById('productGrid').innerHTML='<div class="empty">المتجر جاهز لإضافة منتجاتك. لم تتم إضافة المنتجات الأصلية بعد.</div>'}}
@@ -919,6 +921,7 @@ var ACTIONS={
  closeProduct:function(){closeProduct()},
  pdpToCategory:function(el,ev,arg){pdpToCategory(arg)},
  pdpImg:function(el,ev,arg){pdpImg(arg,el)},
+ pdpVid:function(el,ev,arg){pdpVid(arg,el)},
  pdpQty:function(el,ev,arg){pdpQty(Number(arg))},
  pdpColor:function(el,ev,arg){pdpColor(Number(arg),el)},
  pdpAdd:function(el,ev,arg){addCartQty(arg,pdpState.qty,pdpState.color)},
