@@ -651,6 +651,7 @@ async function subscribeNewsletter(){var el=document.getElementById('nlEmail'),m
 var email=(el&&el.value||'').trim().toLowerCase();
 function say(t,cls,html){if(!msg)return;msg.className='nl-msg '+(cls||'');msg.innerHTML=html||esc(t)}
 if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)){say('اكتب بريد إلكتروني صحيح','err');return}
+if(document.getElementById('nlTrap')&&document.getElementById('nlTrap').value){return}
 if(!ensureDb()){say('الاشتراك مش متاح دلوقتي، جرّب تاني بعد شوية','err');return}
 if(btn){btn.disabled=true;btn.textContent='بنحفظ...'}
 try{var r=await db.from('newsletter_subscribers').insert({email:email,source:'footer'});
