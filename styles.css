@@ -511,3 +511,9 @@ a.wa-ic{display:inline-flex;align-items:center;justify-content:center;width:22px
 a.wa-ic svg{width:14px;height:14px;display:block;fill:currentColor}
 a.wa-ic:hover{background:#1fb457;filter:none;color:#fff}
 @media(max-width:850px){a.wa-ic{width:21px;height:21px;vertical-align:-4px}a.wa-ic svg{width:13px;height:13px}}
+
+/* شريط إعلاني متحرك */
+.announcement{overflow:hidden}
+.announcement>span{display:inline-block;white-space:nowrap;animation:annScroll 20s linear infinite}
+@keyframes annScroll{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.announcement>span{animation:none}}
