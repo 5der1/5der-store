@@ -186,7 +186,7 @@ html[data-theme=dark] .linkbtn{color:#e0b96f}
 .pdp-title{font-size:clamp(20px,2.6vw,28px);margin:0 0 10px}
 .pdp-price{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
 .pdp-price b{font-size:24px}
-.pdp-desc{color:var(--muted);font-size:14px;line-height:1.9;margin:0 0 14px}
+.pdp-desc{color:var(--muted);font-size:14px;line-height:1.9;margin:0 0 14px;white-space:pre-line}
 .pdp-qtyrow{margin-bottom:12px}
 .pdp-qty{border:1px solid var(--line);border-radius:9px;display:inline-flex;padding:4px 8px;font-weight:700}
 .pdp-add{width:100%;margin-bottom:9px}
