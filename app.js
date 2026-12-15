@@ -604,12 +604,29 @@ async function loadShipRates(){if(!ensureDb())return;try{var r=await db.from('sh
 function shipBlockMsg(gov){return SHIP_LOADED?('الشحن للمحافظة «'+(gov||'')+'» مش متاح دلوقتي. اختار محافظة تانية، أو كلّمنا على واتساب ونرتب الشحن معاك.'):'مش قادرين نحسب الشحن دلوقتي. جرّب تاني بعد لحظة، أو كلّمنا على واتساب ونكمّل الطلب معاك.'}
 function shipBlockHtml(gov){return '<div class="notice ship-block">'+esc(shipBlockMsg(gov))+' <a href="https://wa.me/'+STORE_WA+'" target="_blank" rel="noopener">كلّمنا على واتساب</a></div>'}
 function shipFee(){var gov=gv('cgov');return (gov&&Object.prototype.hasOwnProperty.call(SHIPRATES,gov))?SHIPRATES[gov]:null}
+/* ===== v57: الشحن المجاني متحكم فيه من نص الشريط الإعلاني =====
+   لو نص الشريط فيه كلمة شحن + مجاني/فري + رقم (مثال: الشحن مجاني لاي اوردر فوق 1500 جنيه)
+   يبقى أي أوردر مجموعُه الفرعي >= الرقم ده شحنه صفر. مسحت النص = الشحن يرجع عادي. */
+function freeShipThreshold(){
+ var txt=String(((SITE&&SITE.homepage)||{}).announcement||'').trim();
+ if(!txt)return null;
+ var t=txt.replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-0x0660)})
+          .replace(/[\u06F0-\u06F9]/g,function(c){return String(c.charCodeAt(0)-0x06F0)});
+ if(t.indexOf('شحن')<0)return null;
+ if(!/مجان|فري|ببلاش/.test(t))return null;
+ var m=t.match(/[0-9]{3,7}/);
+ if(!m)return null;
+ var v=Number(m[0]);
+ return (v>0)?v:null;
+}
+function freeShipOn(sub){var th=freeShipThreshold();return th!=null&&Number(sub)>=th}
+function effShipFee(sub){var f=shipFee();if(f==null)return null;return freeShipOn(sub)?0:f}
 function coQty(i,n){var p=cart[i];if(!p)return;changeQty(i,n);renderCoSummary()}
 function coRemove(i){if(!cart[i])return;removeCartItem(i);renderCoSummary()}
 var CO_DEL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
-function renderCoSummary(){var el=document.getElementById('coSummary');if(!el)return;var tbx=document.getElementById('coTotalBtn'),cbx=tbx?tbx.parentNode:null;if(cbx){cbx.disabled=!cart.length;cbx.style.opacity=cart.length?'':'0.5'}if(!cart.length){el.innerHTML='<div class="co-title">ملخص الطلب</div><p style="color:#6f6f6f;text-align:center;padding:14px 0;margin:0">السلة فاضية حاليًا.</p>';if(tbx)tbx.textContent='السلة فاضية';return}var sub=cart.reduce(function(s,x){return s+x.price*x.qty},0);var fee=shipFee(),gov=gv('cgov');
+function renderCoSummary(){var el=document.getElementById('coSummary');if(!el)return;var tbx=document.getElementById('coTotalBtn'),cbx=tbx?tbx.parentNode:null;if(cbx){cbx.disabled=!cart.length;cbx.style.opacity=cart.length?'':'0.5'}if(!cart.length){el.innerHTML='<div class="co-title">ملخص الطلب</div><p style="color:#6f6f6f;text-align:center;padding:14px 0;margin:0">السلة فاضية حاليًا.</p>';if(tbx)tbx.textContent='السلة فاضية';return}var sub=cart.reduce(function(s,x){return s+x.price*x.qty},0);var fee=effShipFee(sub),gov=gv('cgov');
 el.innerHTML='<div class="co-title">ملخص الطلب</div>'+cart.map(function(x,i){return '<div class="co-item">'+(x.img?'<img src="'+esc(x.img)+'" alt="">':'')+'<div class="co-item-info"><b>'+esc(x.name)+'</b><small>'+money(x.price)+' × '+x.qty+(x.color?(' · '+esc(x.color)):'')+'</small><div class="co-item-ctl"><div class="qty"><button type="button" data-act="coQty" data-arg="'+i+'" data-arg2="-1" aria-label="تقليل الكمية">−</button>'+x.qty+'<button type="button" data-act="coQty" data-arg="'+i+'" data-arg2="1" aria-label="زيادة الكمية">+</button></div><button type="button" class="ci-del" aria-label="حذف من السلة" data-act="coRemove" data-arg="'+i+'">'+CO_DEL+'</button></div></div><div class="co-item-total">'+money(x.price*x.qty)+'</div></div>'}).join('')
-+'<div class="co-totals"><div><span>المجموع الفرعي</span><b>'+money(sub)+'</b></div><div><span>الشحن</span><b>'+(fee!=null?money(fee):(gov?'<span style="color:#b3261e">غير متاح للمحافظة دي</span>':'اختار المحافظة أولًا'))+'</b></div><div class="co-grand"><span>الإجمالي</span><b>'+(fee!=null?money(sub+fee):(money(sub)+' + الشحن'))+'</b></div></div>'+(gov&&fee==null?shipBlockHtml(gov):'');
++'<div class="co-totals"><div><span>المجموع الفرعي</span><b>'+money(sub)+'</b></div><div><span>الشحن</span><b>'+(freeShipOn(sub)?'<span style="color:#1a7f37;font-weight:800">مجاني</span>':(fee!=null?money(fee):(gov?'<span style="color:#b3261e">غير متاح للمحافظة دي</span>':'اختار المحافظة أولًا')))+'</b></div><div class="co-grand"><span>الإجمالي</span><b>'+(fee!=null?money(sub+fee):(money(sub)+' + الشحن'))+'</b></div></div>'+(gov&&fee==null?shipBlockHtml(gov):'')+(freeShipThreshold()!=null?'<div style="font-size:12px;color:#6f6f6f;text-align:center;margin-top:8px">'+(freeShipOn(sub)?'شحن مجاني ✓':'الشحن مجاني للأوردرات فوق '+money(freeShipThreshold()))+'</div>':'');
 var tb=document.getElementById('coTotalBtn');if(tb)tb.textContent=fee!=null?money(sub+fee):money(sub)}
 function closeModal(id){var e=document.getElementById(id);if(e)e.classList.remove('open');if(id==='checkoutModal'){try{document.body.style.overflow=''}catch(err){}}}
 function closeCheckout(){closeModal('checkoutModal')}
@@ -873,7 +890,7 @@ var fullAddr=address+(extra.length?' | '+extra.join(' | '):'');
 var em=(gv('cemail')||'').trim().toLowerCase();
 if(em&&!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(em))em='';
 var subtotal=cart.reduce(function(s,x){return s+x.price*x.qty},0);
-var fee=shipFee();
+var fee=effShipFee(subtotal);
 if(fee==null){if(msg)msg.innerHTML=shipBlockHtml(gov);toast('مش هنقدر نأكد الطلب من غير حساب الشحن');return}
 var total=subtotal+fee;
 var payload={customer_name:name,phone:phone,email:em,governorate:gov,city:city||gov,address:fullAddr,payment_method:pay,items:cart.map(function(x){return {id:x.id,qty:x.qty,color:(x.color||null)}})};
@@ -884,7 +901,7 @@ try{var resp=await fetch(SUPABASE_URL+'/functions/v1/create-order',{method:'POST
 var js=null;try{js=await resp.json()}catch(e2){js=null}
 if(resp.ok&&js&&js.ok){done=js}else{err=(js&&js.error)?js.error:('HTTP '+resp.status)}}
 catch(e3){netErr=(e3&&e3.message)?e3.message:'network'}
-if(done){var onum=String(done.order_number||'').replace(/^ORD-/,'');var tot=(done.total!=null&&!isNaN(Number(done.total)))?Number(done.total):total;
+if(done){var onum=String(done.order_number||'').replace(/^ORD-/,'');var tot=freeShipOn(subtotal)?total:((done.total!=null&&!isNaN(Number(done.total)))?Number(done.total):total);
 var uidNow=(session&&session.user)?session.user.id:'guest',key='5der_orders_'+uidNow,hist=[];try{hist=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){}
 hist.unshift({order_number:onum,total:tot,order_status:NEW_ORDER_STATUS,payment_method:pay,payment_status:(pay==='cod'?'cod':'pending'),created_at:new Date().toISOString(),governorate:gov,city:city,address:address,phone:phone,phone2:phone2,customer_name:name,email:em});
 try{localStorage.setItem(key,JSON.stringify(hist.slice(0,50)))}catch(e){}
