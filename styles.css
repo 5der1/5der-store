@@ -526,3 +526,6 @@ a.wa-ic:hover{background:#1fb457;filter:none;color:#fff}
 @keyframes logoBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
 .nav>.brand{animation:logoBounce 2s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.announcement>span{animation:none}.nav>.brand{animation:none}}
+
+/* إخفاء أيقونة التاج من الشريط الإعلاني */
+.announcement .tag{display:none!important}
