@@ -336,7 +336,7 @@ function clampCartToStock(){var changed=false;
  cart.forEach(function(x){var st=stockOf(x.id);if(st==null)return;if(st<=0){x.qty=0;changed=true}else if(Number(x.qty)>st){x.qty=st;changed=true}});
  if(changed){cart=cart.filter(function(x){return Number(x.qty)>0});saveCart();try{updateCart()}catch(e){}toast('عدّلنا الكميات في سلتك حسب المتوفر')}
 }
-function productCard(p,i){let image=p.primary_image||ASSETS['watch'+(i%4+1)];return `<article class="product" style="cursor:pointer" data-act="openProduct" data-arg="${esc(p.id)}"><div class="product-image"><img src="${esc(image)}" alt="${esc(p.name_ar)}" loading="lazy"><button class="wish${favs.includes(p.id)?' active':''}" aria-label="أضف للمفضلة" data-act="wishToggle" data-arg="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 8.7c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8.8 2.7z"/></svg></button>${p.compare_at_price&&p.compare_at_price>p.price?`<span class="discount">خصم ${Math.round((1-p.price/p.compare_at_price)*100)}%</span>`:''}</div><div class="product-info"><h3>${esc(p.name_ar)}</h3>${stockBadgeHtml(p)}<div class="price">${money(p.price)} ${p.compare_at_price&&p.compare_at_price>p.price?`<span class="old-price">${money(p.compare_at_price)}</span>`:''}</div>${addBtnHtml(p)}</div></article>`}
+function productCard(p,i){let image=p.primary_image||ASSETS['watch'+(i%4+1)];return `<article class="product" style="cursor:pointer" data-act="openProduct" data-arg="${esc(p.id)}"><div class="product-image"><img src="${esc(image)}" alt="${esc(p.name_ar)}" loading="lazy"><button class="wish${favs.includes(p.id)?' active':''}" aria-label="أضف للمفضلة" data-act="wishToggle" data-arg="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.8 8.7c0 5.5-8.8 11-8.8 11s-8.8-5.5-8.8-11A4.7 4.7 0 0 1 12 6a4.7 4.7 0 0 1 8.8 2.7z"/></svg></button>${p.compare_at_price&&p.compare_at_price>p.price?`<span class="discount">خصم ${Math.round((1-p.price/p.compare_at_price)*100)}%</span>`:''}</div><div class="product-info"><h3><a href="${productUrl(p.id)}">${esc(p.name_ar)}</a></h3>${stockBadgeHtml(p)}<div class="price">${money(p.price)} ${p.compare_at_price&&p.compare_at_price>p.price?`<span class="old-price">${money(p.compare_at_price)}</span>`:''}</div>${addBtnHtml(p)}</div></article>`}
 /* v53: أقسام الرئيسية اللي بتتخفي مع صفحات القسم/المنتج */
 var HOME_SECTIONS=['hero','categories','products','closing'];
 var catState={gender:'all',catId:null,minP:null,maxP:null,brands:[],inStock:false,onSale:false,sort:'new',page:1};
@@ -344,7 +344,7 @@ var CATPAGE=12;
 var CATMETA={men:{t:'ساعات رجالية',s:'تصاميم عصرية تناسب ذوقك',img:'men'},women:{t:'ساعات حريمي',s:'أناقة في كل تفاصيلك',img:'women'},couple:{t:'ساعات كابلز',s:'ساعات متناسقة للأزواج',img:'couple'},'smart-watch':{t:'Smart Watch',s:'أحدث الساعات الذكية',img:'smartb'},all:{t:'كل المنتجات',s:'تشكيلة 5DER الكاملة',img:'hero'}};
 function openCategory(g){catState={gender:g,minP:null,maxP:null,brands:[],inStock:false,onSale:false,sort:'new',page:1};
  if(g==='smart-watch'){var _sw=null;(SITE_CATS||[]).forEach(function(c){if(c&&c.slug==='smart-watch')_sw=c});if(_sw&&_sw.id)catState.catId=_sw.id}
-document.getElementById('pdpView').hidden=true;var sv0=document.getElementById('searchView');if(sv0)sv0.hidden=true;pdpState.id=null;try{history.replaceState(null,' ',location.pathname)}catch(e){}
+document.getElementById('pdpView').hidden=true;var sv0=document.getElementById('searchView');if(sv0)sv0.hidden=true;pdpState.id=null;try{history.replaceState(null,' ','/')}catch(e){}
 HOME_SECTIONS.forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=true});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
 document.getElementById('catView').hidden=false;setInfoViews(true);
@@ -356,11 +356,11 @@ document.getElementById('cfMin').value='';document.getElementById('cfMax').value
 document.getElementById('cfStock').checked=false;document.getElementById('cfSale').checked=false;
 document.getElementById('catFilters').classList.remove('open');
 renderCatBrands();renderCategory();window.scrollTo({top:0,behavior:'smooth'})}
-function showHomeView(){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;try{history.replaceState(null,' ',location.pathname)}catch(e){}pdpState.id=null;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});var bf=document.querySelector('.benefits');if(bf)bf.hidden=false;setInfoViews(true)}
+function showHomeView(){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;try{history.replaceState(null,' ','/')}catch(e){}seoReset();pdpState.id=null;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});var bf=document.querySelector('.benefits');if(bf)bf.hidden=false;setInfoViews(true)}
 function goHomePage(){showHomeView();window.scrollTo({top:0,behavior:'smooth'})}
 /* v55: صفحتين «من نحن» و«أسئلة شائعة» — بيخفوا من الرئيسية وبيتعرضوا كصفحات لوحدهم */
 function setInfoViews(hide){['aboutView','faqView'].forEach(function(id){var e=document.getElementById(id);if(e)e.hidden=hide})}
-function showInfoView(which){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=true});var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;var av=document.getElementById('aboutView'),fv=document.getElementById('faqView');if(av)av.hidden=(which!=='about');if(fv)fv.hidden=(which!=='faq');try{history.replaceState(null,' ',location.pathname)}catch(e){}window.scrollTo({top:0,behavior:'smooth'})}
+function showInfoView(which){document.getElementById('pdpView').hidden=true;var cv=document.getElementById('catView');if(cv)cv.hidden=true;var sv=document.getElementById('searchView');if(sv)sv.hidden=true;HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=true});var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;var av=document.getElementById('aboutView'),fv=document.getElementById('faqView');if(av)av.hidden=(which!=='about');if(fv)fv.hidden=(which!=='faq');try{history.replaceState(null,' ','/')}catch(e){}window.scrollTo({top:0,behavior:'smooth'})}
 
 function goHomeSection(id){showHomeView();var t=document.getElementById(id);setTimeout(function(){if(t)t.scrollIntoView({behavior:'smooth'})},60)}
 function closeCategory(){var cv=document.getElementById('catView');if(cv)cv.hidden=true;
@@ -394,6 +394,22 @@ document.getElementById('catPages').innerHTML=pages>1?('<button '+(catState.page
 +Array.from({length:pages},function(_,i){return '<button class="'+(catState.page===i+1?'active':'')+'" data-act="catGo" data-arg="'+(i+1)+'">'+(i+1)+'</button>'}).join('')
 +'<button '+(catState.page===pages?'disabled':'')+' data-act="catGo" data-arg="'+(catState.page+1)+'" aria-label="التالي">❮</button>'):''}
 function catGo(p){catState.page=p;renderCategory();document.getElementById('catView').scrollIntoView({behavior:'smooth'})}
+/* v60: لينك حقيقي لكل منتج + بيانات SEO لكل صفحة */
+var SITE_BASE='https://5derstore.com/';
+var DEFAULT_TITLE=document.title;
+var DEFAULT_DESC=(document.querySelector('meta[name="description"]')||{}).content||'';
+function productUrl(id){return '/?p='+encodeURIComponent(String(id))}
+function productAbsUrl(id){return SITE_BASE+'?p='+encodeURIComponent(String(id))}
+function currentProductId(){try{return new URLSearchParams(location.search).get('p')||''}catch(e){return ''}}
+function setMetaName(n,c){var m=document.querySelector('meta[name="'+n+'"]');if(m)m.setAttribute('content',c)}
+function setMetaProp(p,c){var m=document.querySelector('meta[property="'+p+'"]');if(m)m.setAttribute('content',c)}
+function setCanonical(h){var l=document.querySelector('link[rel="canonical"]');if(l)l.setAttribute('href',h)}
+function seoReset(){document.title=DEFAULT_TITLE;setMetaName('description',DEFAULT_DESC);setMetaProp('og:title',DEFAULT_TITLE);setMetaProp('og:description',DEFAULT_DESC);setMetaProp('og:url',SITE_BASE);setCanonical(SITE_BASE)}
+function seoProduct(p){var t=(p.name_ar||'ساعة')+' | 5DER';
+var d=String(p.description_ar||'').replace(/\s+/g,' ').trim().slice(0,160);
+if(d.length<40){d=(p.name_ar||'ساعة')+' من 5DER بسعر '+Math.round(p.price)+' جنيه. شحن لكل مصر والدفع عند الاستلام أو فودافون كاش أو إنستاباي.'}
+document.title=t;setMetaName('description',d);setMetaProp('og:title',t);setMetaProp('og:description',d);setMetaProp('og:url',productAbsUrl(p.id));setCanonical(productAbsUrl(p.id));
+var im=(p.images&&p.images[0])||p.primary_image||'';if(im)setMetaProp('og:image',im)}
 var pdpState={id:null,qty:1};
 var GLABEL={men:'رجالي',women:'حريمي',couple:'كابلز','smart-watch':'Smart Watch',unisex:'للجنسين'};
 function openProduct(id){var p=products.find(function(x){return x.id===id});if(!p)return;
@@ -403,17 +419,24 @@ HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=true;
 document.getElementById('catView').hidden=true;
 document.getElementById('pdpView').hidden=false;setInfoViews(true);
-if(location.hash!=='#p-'+id){try{history.replaceState(null,'','#p-'+id)}catch(e){location.hash='p-'+id}}
-renderProduct(p);window.scrollTo({top:0,behavior:'smooth'})}
+try{history.pushState({p:id},' ',productUrl(id))}catch(e){}
+seoProduct(p);renderProduct(p);window.scrollTo({top:0,behavior:'smooth'})}
 function closeProduct(){document.getElementById('pdpView').hidden=true;
-try{history.replaceState(null,' ',location.pathname)}catch(e){}
+try{history.replaceState(null,' ','/')}catch(e){}
+seoReset();
 HOME_SECTIONS.forEach(function(x){var e=document.getElementById(x);if(e)e.hidden=false});
 var bf=document.querySelector('.benefits');if(bf)bf.hidden=false}
 function pdpToCategory(g){document.getElementById('pdpView').hidden=true;
-try{history.replaceState(null,' ',location.pathname)}catch(e){}
+try{history.replaceState(null,' ','/')}catch(e){}
 pdpState.id=null;openCategory(g)}
-function checkProductHash(){var m=(location.hash||'').match(/^#p-(.+)$/);if(m&&products.length)openProduct(m[1])}
+function checkProductHash(){var m=(location.hash||'').match(/^#p-(.+)$/);if(m&&products.length)openProduct(decodeURIComponent(m[1]))}
 window.addEventListener('hashchange',checkProductHash);
+function routeFromUrl(){var id=currentProductId();
+ if(id&&products.length){openProduct(id);return}
+ var m=(location.hash||'').match(/^#p-(.+)$/);
+ if(m&&products.length){openProduct(decodeURIComponent(m[1]));return}
+ showHomeView()}
+window.addEventListener('popstate',routeFromUrl);
 function pdpImg(src,el){var im=document.getElementById('pdpMainImg'),vd=document.getElementById('pdpMainVid');if(vd){try{vd.pause()}catch(e){}vd.style.display='none'}if(im){im.style.display='';im.src=src}document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)})}
 function pdpVid(src,el){var im=document.getElementById('pdpMainImg'),vd=document.getElementById('pdpMainVid');if(!vd)return;if(!vd.getAttribute('src')&&src)vd.setAttribute('src',src);if(im)im.style.display='none';vd.style.display='block';try{var pr=vd.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}document.querySelectorAll('.pdp-thumb').forEach(function(t){t.classList.toggle('active',t===el)})}
 function pdpQty(n){var p=products.find(function(x){return x.id===pdpState.id});if(!p)return;
@@ -448,7 +471,7 @@ return '<div class="pdp-rel-card" data-act="openProduct" data-arg="'+esc(x.id)+'
 function renderProduct(p){var imgs=(p.images&&p.images.length?p.images:(p.primary_image?[p.primary_image]:[ASSETS.watch1]));var vid=String(p.video_url||'').trim();
 var inStock=Number(p.stock_quantity)>0;
 var g=['men','women','couple','smart-watch'].indexOf(p.gender)>=0?p.gender:'all';
-var share=location.origin+location.pathname+'#p-'+p.id;
+var share=location.origin+productUrl(p.id);
 var specs=[['القسم',GLABEL[p.gender]||GLABEL.unisex],['التوفر',inStock?('متوفر ('+p.stock_quantity+' قطعة)'):'غير متوفر حاليًا']];
 if(p.brand)specs.unshift(['الماركة',p.brand]);
 if(p.sku)specs.push(['رقم الموديل',p.sku]);
@@ -972,7 +995,7 @@ var ACTIONS={
  changeQty:function(el,ev,arg,arg2){changeQty(Number(arg),Number(arg2))},
  removeCartItem:function(el,ev,arg){removeCartItem(Number(arg))},
  /* --- صفحة المنتج --- */
- openProduct:function(el,ev,arg){openProduct(arg)},
+ openProduct:function(el,ev,arg){if(ev&&ev.preventDefault)ev.preventDefault();openProduct(arg)},
  closeProduct:function(){closeProduct()},
  pdpToCategory:function(el,ev,arg){pdpToCategory(arg)},
  pdpImg:function(el,ev,arg){pdpImg(arg,el)},
@@ -1057,7 +1080,7 @@ function actRun(ev,attr){
  });
 })();
 
-initVisuals();updateCart();initAuth();loadShipRates();loadSiteSettings();loadHeroSlides();loadSiteCategories();loadProducts().then(function(){backfillCartImages();updateCart();renderProducts();renderFavs()});
+initVisuals();updateCart();initAuth();loadShipRates();loadSiteSettings();loadHeroSlides();loadSiteCategories();loadProducts().then(function(){backfillCartImages();updateCart();renderProducts();renderFavs();routeFromUrl()});
 
 ;
 function toggleTheme(){var d=document.documentElement,n=d.getAttribute('data-theme')==='dark'?'light':'dark';d.setAttribute('data-theme',n);try{localStorage.setItem('5der-theme',n)}catch(e){}}
